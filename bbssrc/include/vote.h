@@ -49,7 +49,7 @@ struct votelog
 {
 	char uid[IDLEN+1];
 	char ip[16];
-	time_t votetime;
+	disk_time_t votetime;
 	unsigned int voted;
 };
 //Add end
@@ -62,7 +62,7 @@ struct votebal
 	int             maxdays;
 	int             maxtkt;
 	int             totalitems;
-	time_t          opendate;
+	disk_time_t          opendate;
 	// 	short int       flag;           //vote log tdhlshx
 	//        short int       anony;          //anonymous vote
 	unsigned int	level;
@@ -77,7 +77,7 @@ struct votebal
 {
 	char uid[IDLEN+1];
 	char ip[16];
-	time_t votetime;
+	disk_time_t votetime;
 	unsigned int voted;
 }
 */

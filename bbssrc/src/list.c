@@ -44,7 +44,7 @@ int     usercounter, real_user_names = 0;
 int     range, page, readplan, num;
 int		tmpmode;//add by bluetent 2002-10-30
 int		iswwwmode;//add by bluetent 2002-10-30
-struct user_info *user_record[MAXACTIVE];
+struct user_info *user_record[USHM_SIZE];
 struct userec *user_data;
 // add by Flier - 2000.5.12 - Begin
 enum sort_type { stUserID, stUserName, stIP, stState } st = stUserID;
@@ -56,6 +56,12 @@ int isfriend;//add by bluetent 用于替代hisfriend(uentp)，提高一点效率
 #define kick_user
 #endif
 
+
+/* user_record[] is refilled more lazily than range changes. */
+static int listed_user(int n)
+{
+	return n >= 0 && n < range && n < USHM_SIZE && user_record[n] != NULL;
+}
 
 void get_upper_str(char* str, char* pstr)//转换成大写字符 add by bluetent
 {
@@ -580,6 +586,8 @@ int deal_key(char ch, int allnum, int pagenum) //环顾四方处理按键
 		show_message(NULL);
 		msgflag = NA;
 	}
+	if (strchr("kKtTmMgGxXsSoOrRdD", ch) && !listed_user(allnum))
+		return 1;
 	switch (ch)
 	{
 	case '/'://down search id. added by bluetent 2002.11.7
@@ -1069,8 +1077,7 @@ UseronlineSearch(int curr_num,int offset)
 {
 	static char method[2],queryID[IDLEN+2],queryIP[20],queryNick[NAMELEN+2];
 	char ans[STRLEN+1], pmt[STRLEN];
-	strcpy(ans, method);
-	get_upper_str(ans,ans);
+	get_upper_str(ans, method);
 	sprintf(pmt,"您要依哪项条件%s查找用户:(A)ID(B)昵称(C)IP[%s]:", offset>0?"向下":"向上", ans);
 	move(t_lines - 1, 0);
 	clrtoeol();
@@ -1129,7 +1136,7 @@ int IDSearch(char query[STRLEN], int curr_num, int offset)
 		return curr_num;
 	if(offset>0)
 	{
-		for (i=curr_num+1;i<range;i++)
+		for (i=curr_num+1;listed_user(i);i++)
 		{
 			get_upper_str(upper_ID, user_record[i]->userid);
 			if(!strncmp(upper_ID,upper_query,strlen(query)))
@@ -1138,7 +1145,7 @@ int IDSearch(char query[STRLEN], int curr_num, int offset)
 	}
 	else if(offset<0)
 	{
-		for (i=curr_num-1;i>0;i--)
+		for (i=curr_num-1;i>0&&listed_user(i);i--)
 		{
 			get_upper_str(upper_ID, user_record[i]->userid);
 			if(!strncmp(upper_ID,upper_query,strlen(query)))
@@ -1154,7 +1161,7 @@ int IPSearch(char query[20], int curr_num, int offset)
 		return curr_num;
 	if(offset>0)
 	{
-		for (i=curr_num+1;i<range;i++)
+		for (i=curr_num+1;listed_user(i);i++)
 		{
 			//yanglc 20021102
 			if(!strncmp(user_record[i]->from,query,strlen(query))&&!(!HAS_PERM(PERM_SEEUSERIP)&&user_record[i]->from[22]=='H'))
@@ -1163,7 +1170,7 @@ int IPSearch(char query[20], int curr_num, int offset)
 	}
 	else if(offset<0)
 	{
-		for (i=curr_num-1;i>0;i--)
+		for (i=curr_num-1;i>0&&listed_user(i);i--)
 		{
 			//yanglc 20021102
 			if(!strncmp(user_record[i]->from,query,strlen(query))&&!(!HAS_PERM(PERM_SEEUSERIP)&&user_record[i]->from[22]=='H'))
@@ -1180,7 +1187,7 @@ int NickSearch(char query[STRLEN], int curr_num, int offset)
 		return curr_num;
 	if(offset>0)
 	{
-		for (i=curr_num+1;i<range;i++)
+		for (i=curr_num+1;listed_user(i);i++)
 		{
 			if(!strncmp(user_record[i]->username,query,strlen(query)
 			           ))
@@ -1189,7 +1196,7 @@ int NickSearch(char query[STRLEN], int curr_num, int offset)
 	}
 	else if(offset<0)
 	{
-		for (i=curr_num-1;i>0;i--)
+		for (i=curr_num-1;i>0&&listed_user(i);i--)
 		{
 			if(!strncmp(user_record[i]->username,query,strlen(query)
 			           ))
@@ -1205,7 +1212,7 @@ int NickSearch(char query[STRLEN], int curr_num, int offset)
 /*bluetent*/
 do_query(int star, int curr)
 {
-	if (user_record[curr]->userid != NULL)
+	if (listed_user(curr))
 	{
 		clear();
 		t_query(user_record[curr]->userid);
@@ -1215,7 +1222,7 @@ do_query(int star, int curr)
 }
 do_query2(int star, int curr)
 {
-	if (user_data[curr - star].userid != NULL)
+	if (curr >= star && curr - star < BBS_PAGESIZE)
 	{
 		t_query(user_data[curr - star].userid);
 		move(t_lines - 1, 0);
@@ -1334,6 +1341,8 @@ int choose(int update, int defaultn, int (*title_show)(),
 			clrtobot();
 			if ((*list_show) () == -1)
 				return -1;
+			if (page < 0)
+				continue;	/* switched from friends to all users */
 			update_endline();
 		}
 		if (num < page || num >= page + BBS_PAGESIZE)
@@ -1500,7 +1509,7 @@ int choose(int update, int defaultn, int (*title_show)(),
 		}
 		if (ch >= '0' && ch <= '9')
 		{
-			number = number * 10 + (ch - '0');
+			number = number < 10000000 ? number * 10 + (ch - '0') : number;
 			ch = '\0';
 		}
 		else
@@ -1594,32 +1603,32 @@ int userlist_count()
 		}
 		MODEELSE++;
 	}
-	getdatestring(time(0));
+	getdatestring(time(0), NA);
 	clear();
 	move(0,0);
 	sprintf(buf, "                     在线用户情况统计\n");
-	sprintf(buf, "%s当前时间：%s\n\n", buf, datestring);
-	sprintf(buf, "%s目前在线人数：%4d, 其中WWW方式在线人数：%4d, 占%5.2f％\n", buf, total, www, www*100.0/total);
-	sprintf(buf, "%s目前共有guest数：%3d, 其中WWW方式guest数：%3d, 占%5.2f％\n\n", buf, guest, wwwguest, wwwguest*100.0/guest);
-	sprintf(buf, "%s用户各类状态所占比例如下：\n", buf);
-	sprintf(buf, "%s%40s：%3d人，占%5.2f％\n", buf, "阅读文章(品味文章、阅览新文章)",		MODEREADING, MODEREADING*100.0/total);
-	sprintf(buf, "%s%40s：%3d人，占%5.2f％\n", buf, "阅读精华区(浏览精华区、编修精华)",		MODEDIGEST, MODEDIGEST*100.0/total);
-	sprintf(buf, "%s%40s：%3d人，占%5.2f％\n", buf, "发表文章(文豪挥笔、修改文章)", MODEPOSTING, MODEPOSTING*100.0/total);
-	sprintf(buf, "%s%40s：%3d人，占%5.2f％\n", buf, "使用者选单(环顾四方、寻找好友、...)", MODEUSER, MODEUSER*100.0/total);
-	sprintf(buf, "%s%40s：%3d人，占%5.2f％\n", buf, "处理信件(阅览信笺、处理信笺、寄语信鸽)", MODEMAIL, MODEMAIL*100.0/total);
-	sprintf(buf, "%s%40s：%3d人，占%5.2f％\n", buf, "聊天(鹊桥细语、送讯息、查看讯息、...)", MODECHAT, MODECHAT*100.0/total);
-	sprintf(buf, "%s%40s：%3d人，占%5.2f％\n", buf, "网络穿梭",
+	sprintf(buf + strlen(buf), "当前时间：%s\n\n", datestring);
+	sprintf(buf + strlen(buf), "目前在线人数：%4d, 其中WWW方式在线人数：%4d, 占%5.2f％\n", total, www, www*100.0/total);
+	sprintf(buf + strlen(buf), "目前共有guest数：%3d, 其中WWW方式guest数：%3d, 占%5.2f％\n\n", guest, wwwguest, wwwguest*100.0/guest);
+	sprintf(buf + strlen(buf), "用户各类状态所占比例如下：\n");
+	sprintf(buf + strlen(buf), "%40s：%3d人，占%5.2f％\n", "阅读文章(品味文章、阅览新文章)",		MODEREADING, MODEREADING*100.0/total);
+	sprintf(buf + strlen(buf), "%40s：%3d人，占%5.2f％\n", "阅读精华区(浏览精华区、编修精华)",		MODEDIGEST, MODEDIGEST*100.0/total);
+	sprintf(buf + strlen(buf), "%40s：%3d人，占%5.2f％\n", "发表文章(文豪挥笔、修改文章)", MODEPOSTING, MODEPOSTING*100.0/total);
+	sprintf(buf + strlen(buf), "%40s：%3d人，占%5.2f％\n", "使用者选单(环顾四方、寻找好友、...)", MODEUSER, MODEUSER*100.0/total);
+	sprintf(buf + strlen(buf), "%40s：%3d人，占%5.2f％\n", "处理信件(阅览信笺、处理信笺、寄语信鸽)", MODEMAIL, MODEMAIL*100.0/total);
+	sprintf(buf + strlen(buf), "%40s：%3d人，占%5.2f％\n", "聊天(鹊桥细语、送讯息、查看讯息、...)", MODECHAT, MODECHAT*100.0/total);
+	sprintf(buf + strlen(buf), "%40s：%3d人，占%5.2f％\n", "网络穿梭",
 	        MODEBBSNET,	MODEBBSNET*100.0/total);
-	sprintf(buf, "%s%40s：%3d人，占%5.2f％\n", buf, "萤幕锁定",
+	sprintf(buf + strlen(buf), "%40s：%3d人，占%5.2f％\n", "萤幕锁定",
 	        MODELOCKSCREEN,	MODELOCKSCREEN*100.0/total);
-	sprintf(buf, "%s%40s：%3d人，占%5.2f％\n", buf, "其它状态",
+	sprintf(buf + strlen(buf), "%40s：%3d人，占%5.2f％\n", "其它状态",
 	        MODEELSE,	MODEELSE*100.0/total);
-	sprintf(buf, "%s\n用户来源分析：\n", buf);
-	sprintf(buf, "%s南开宿舍内网：%3d，占%5.2f％\n", buf, dorm, dorm*100.0/total);
-	sprintf(buf, "%s校内教育网段：%3d，占%5.2f％\n", buf, in, in*100.0/total);
-	sprintf(buf, "%s    校外网段：%3d，占%5.2f％\n", buf, out, out*100.0/total);
-	sprintf(buf, "%s\n注：以上统计均包括隐身在线用户\n", buf);
-	prints(buf);
+	sprintf(buf + strlen(buf), "\n用户来源分析：\n");
+	sprintf(buf + strlen(buf), "南开宿舍内网：%3d，占%5.2f％\n", dorm, dorm*100.0/total);
+	sprintf(buf + strlen(buf), "校内教育网段：%3d，占%5.2f％\n", in, in*100.0/total);
+	sprintf(buf + strlen(buf), "    校外网段：%3d，占%5.2f％\n", out, out*100.0/total);
+	sprintf(buf + strlen(buf), "\n注：以上统计均包括隐身在线用户\n");
+	prints("%s", buf);
 	pressanykey();
 	return 1;
 }
@@ -1745,7 +1754,7 @@ int t_lookipusers()
 	move(10, 0);
         clrtobot();
         memset(g_str_ip,0,20);
-        getdata( 13, 0,"请输入您要查询ip地址:", g_str_ip, 15, DOECHO, NULL, YEA);
+        getdata( 13, 0,"请输入您要查询ip地址:", g_str_ip, 15, DOECHO, YEA);
         if(g_str_ip == NULL||g_str_ip[0] == '\0')
         {
                  return -1;

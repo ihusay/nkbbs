@@ -25,6 +25,7 @@ $Id: xyz.c,v 1.8 2009-01-07 02:48:07 madoldman Exp $
 
 #define EXTERN
 #include "bbs.h"
+#include <arpa/inet.h>
 #include <stdio.h>
 #define PAGESIZE    (t_lines - 4)
 
@@ -64,7 +65,7 @@ int showperminfo(int pbits, int i)
 	sprintf(buf, "%c. %-30s %2s", permstr[i], (use_define) ? user_definestr[i] : permstrings[i],
 	        ((pbits >> i) & 1 ? "是" : "×"));
 	move(i + 6 - ((i > 15) ? 16 : 0), 0 + ((i > 15) ? 40 : 0));
-	prints(buf);
+	prints("%s", buf);
 	refresh();
 	return YEA;
 }
@@ -639,7 +640,7 @@ int ent_bnet2()
 	if(fp=fopen(buf,"r"))
 	{
 		fclose(fp);
-		sprintf(buf,"%s %s",buf,currentuser.userid);
+		sprintf(buf + strlen(buf), " %s",currentuser.userid);
 	}
 	else
 	{
@@ -648,7 +649,7 @@ int ent_bnet2()
 		prints("您尚未设置自选穿梭列表，请进入“编修个人档案”选单修改\n");
 		prints("以行为单位,格式如下例示:\n");
 		prints("    站点说明    站点名称  站点地址\n");
-		prints("    南开人社区   %s  %s\n",BBSNAME,BBSHOST);
+		prints("    我爱南开站   %s  %s\n",BBSNAME,BBSHOST);
 		pressanykey();
 		return FULLUPDATE;
 	}
@@ -695,7 +696,7 @@ void fill_date()
 	report(genbuf);
 
 	buf = (char *) malloc(80);
-	buf2 = (char *) malloc(30);
+	buf2 = (char *) malloc(80);
 	index = (char *) malloc(5);
 
 	fp = fopen(DEF_FILE, "r");
@@ -776,7 +777,7 @@ int sendGoodWish(char *userid)
 	int     tuid, i, count;
 	time_t  now;
 	char    buf[5][STRLEN], tmpbuf[STRLEN];
-	char    uid[IDLEN+1],*timestr;
+	char    uid[IDLEN+2],*timestr;
 
 	modify_user_mode(GOODWISH);
 	clear();
@@ -962,7 +963,7 @@ search_ip(unsigned int addr)
 			break;
 		if(strlen(buf)<10)
 			continue;
-		sscanf(buf, "%d.%d.%d.%d %d.%d.%d.%d %s",&b1, &b2, &b3, &b4, &c1, &c2, &c3, &c4, buf2);
+		sscanf(buf, "%d.%d.%d.%d %d.%d.%d.%d %79s",&b1, &b2, &b3, &b4, &c1, &c2, &c3, &c4, buf2);
 		v1=b1*65536*256+b2*256*256+b3*256+b4;
 		v2=c1*65536*256+c2*256*256+c3*256+c4;
 		if(v1<=v && v<=v2)
@@ -987,7 +988,7 @@ int get_free_list()
 	fp=fopen("etc/free.txt", "r");
 	if (fp== NULL)
 		return;
-	while(fscanf(fp, "%s%s%s", buf1, buf2, buf3)>0)
+	while(free_num < 2000 && fscanf(fp, "%99s%99s%99s", buf1, buf2, buf3)>0)
 	{
 		free_addr[free_num]= inet_addr(buf1);
 		free_mask[free_num]= inet_addr(buf2);
@@ -1141,11 +1142,12 @@ int ybqh()
 		while(1)
 		{
 			buf[0]=0;
-			if(fgets(buf, 500, fp)<=0)
+			if(count >= 300 || fgets(buf, 500, fp)<=0)
 				break;
 			if(strlen(buf)<10)
 				continue;
-			sscanf(buf,"%s%s%s%s",result[count].diqu,result[count].shengfen,result[count].youbian,result[count].quhao,buf2);
+			memset(&result[count], 0, sizeof(result[count]));
+			sscanf(buf,"%49s%29s%9s%9s",result[count].diqu,result[count].shengfen,result[count].youbian,result[count].quhao,buf2);
 			//		if (strstr(result[count].diqu,content)||strstr(result[count].shengfen,content)||strstr(result[count].youbian,content)||strstr(result[count].quhao,content))　count++;
 			// 上行的代码报错，而下面的可以，不知道是什么原因
 			if (strstr(result[count].diqu,content))
@@ -1536,7 +1538,7 @@ int ip_user()
 	{
 		if (fread(&aman, sizeof(struct userec), 1, fp) <= 0)
 			break;
-		if(strcmp(aman.lasthost,ip)==0)
+		if(a < 500 && strcmp(aman.lasthost,ip)==0)
 			strcpy(ipuser[a++],aman.userid);
 	}
 	fclose(fp);
@@ -1778,7 +1780,7 @@ int ReleaseEmail(void)
         char email[80];
         char ip[80];
         char userid[80];
-        int len=180;
+        size_t len=180;
         char fname[80];
         char genbuf[80];
         char *fileinfo=NULL;
@@ -1790,7 +1792,7 @@ int ReleaseEmail(void)
 	strtolower(username,currentuser.userid);
         for (i='A';i<='Z'&&(find==0);i++)
         {
-                sprintf(fname,"/home/bbs/mail/%c/email.auth",i);
+                sprintf(fname,BBSHOME"/mail/%c/email.auth",i);
                 if(dashf(fname))
                 {   
                         fp=fopen(fname,"r");
@@ -1806,11 +1808,11 @@ int ReleaseEmail(void)
                                         move(2,0);
                                         clrtobot ();
                                         sprintf(genbuf,"用户id:%s\n",userid);
-                                        prints(genbuf);
+                                        prints("%s", genbuf);
                                         sprintf(genbuf,"用户认证Email:%s\n",email);
-                                        prints(genbuf);
+                                        prints("%s", genbuf);
                                         sprintf(genbuf,"用户认证ip:%s\n",ip);
-                                        prints(genbuf);
+                                        prints("%s", genbuf);
                                 }
                         }
                 }
@@ -1920,7 +1922,7 @@ int syncuserdata(){
 	passbuf[8] = '\0';
 	if (!checkpasswd(lookupuser.passwd, passbuf))
 	{
-	    logattempt(uident, currentuser.userid, passbuf);
+	    logattempt(uident, currentuser.userid);
 	    move(10,20);
 	    prints("\33[1;31m密码输入错误 (Password Error)...\33[m\n");
 	    pressanykey();

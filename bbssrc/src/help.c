@@ -40,7 +40,7 @@ standhelp( mesg )
 char    *mesg;
 {
     prints("[1;32;44m");
-    prints( mesg ) ;
+    prints("%s", mesg) ;
     prints("[m");
 }*/
 

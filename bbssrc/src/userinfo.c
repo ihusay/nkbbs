@@ -30,7 +30,7 @@ $Id: userinfo.c,v 1.3 2009-09-14 05:59:18 madoldman Exp $
 #undef  ALLOWGAME
 #endif
 
-extern char *cexp(int);
+extern char *bbs_experience(int);
 extern char *cperf(int);
 extern time_t login_start_time;
 extern char fromhost[60];
@@ -142,7 +142,7 @@ void disply_userinfo( struct userec *u )
 	      getdatestring(nextreg,NA);
 	      sprintf(genbuf,"%14.14s[%s]，还有 %d 天\n", 
 	         datestring ,datestring+23,(nextreg - now) / 86400);
-	      prints(genbuf);
+	      prints("%s", genbuf);
 	   }      
 	#endif*/
 #endif
@@ -173,7 +173,7 @@ void disply_userinfo( struct userec *u )
 	prints("上站次数     : %d 次      ", u->numlogins);
 	prints("上站总时数   : %d 小时 %d 分钟\n",u->stay/3600,(u->stay/60)%60);
 	exp = countexp(u);
-	prints("经验值       : %d  (%s)    ", exp, cexp(exp));
+	prints("经验值       : %d  (%s)    ", exp, bbs_experience(exp));
 	exp = countperf(u);
 	prints("表现值 : %d  (%s)\n", exp, cperf(exp));
 	strcpy(genbuf, "bTCPRD#@XWBA#VS-DOM-F0s2345678");
@@ -843,7 +843,6 @@ x_fillform()
 	setuserfile(genbuf, "mailcheck");
 	if ((fn = fopen(genbuf, "w")) == NULL)
 	{
-		fclose(fn);
 		return;
 	}
 	fprintf(fn, "usernum: %d\n", usernum);

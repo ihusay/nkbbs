@@ -26,6 +26,9 @@ $Id: term.c,v 1.1.1.1 2008-11-23 08:13:23 madoldman Exp $
 #include "bbs.h"
 #include <sys/ioctl.h>
 
+/* termcap entry points exported by libtinfo. */
+extern char *tgoto(const char *, int, int);
+
 #ifdef HP_UX
 #define O_HUPCL 01
 #define O_XTABS 02

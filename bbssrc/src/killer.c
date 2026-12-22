@@ -904,7 +904,7 @@ void refreshit()
 		if (msgst - 1 - (t_lines - 3 - i) - jpage >= 0)
 		{
 			char *ss = get_msgs(msgst - 1 - (t_lines - 3 - i) - jpage);
-			if (!strcmp(ss, "你被踢了"))
+			if (ss && !strcmp(ss, "你被踢了"))
 				kicked = 1;
 			if (ss)
 				strcat(disp, ss);
@@ -920,7 +920,7 @@ void refreshit()
 
 		// 显示
 		move(i, 0);
-		prints(disp);
+		prints("%s", disp);
 	}
 
 }
@@ -1094,7 +1094,7 @@ int do_com_menu()
 				if (i >= max - 1)
 					max = i + 1;
 			}
-		prints(disp);
+		prints("%s", disp);
 
 
 		ch=igetkey();
@@ -2559,8 +2559,8 @@ int killer_main()
 	srand (time (NULL));
 	choose_room();
 	modify_user_mode(oldmode);
-	shmdt(shm);
-	shmdt(shm2);
+	detach_shm(shm);
+	detach_shm(shm2);
 }
 
 int gotodark (int maxpid)

@@ -61,7 +61,7 @@ void a_showmenu(MENU *pm)
         sprintf(fname,"%s/counter.person",pm->path);
         fp=fopen(fname,"r");
         if(fp) {
-                fscanf(fp,"%s",counter);
+                fscanf(fp,"%8s",counter);
                 fclose(fp);
         } else
                 strcpy(counter,"< none >");
@@ -96,11 +96,13 @@ void a_showmenu(MENU *pm)
                 } else {
                         if (dashf(genbuf) || ch == '/') {
                                 if(ch=='/') {
-                                        sprintf(genbuf,"%s/.Names",genbuf);
-                                        stat(genbuf, &st);
+                                        sprintf(genbuf + strlen(genbuf), "/.Names");
+                                        if (stat(genbuf, &st) < 0)
+                                                st.st_mtime = time(0);
                                         genbuf[strlen(genbuf)-7]='\0';
                                 } else
-                                        stat(genbuf, &st);
+                                        if (stat(genbuf, &st) < 0)
+                                                st.st_mtime = time(0);
                                 mtime = st.st_mtime;
                         } else
                                 mtime = time(0);
@@ -168,7 +170,7 @@ int get_corpus_owner(char *path,char *s)
         int j=1,i=0,n=0;
         for(i=15;i<size;i++) {
                 if(j==3)
-                        if(path[i]!='/')
+                        if(path[i]!='/' && n < (int)sizeof(buf) - 1)
                                 buf[n++]=path[i];
                 if(path[i]=='/')
                         j++;
@@ -401,7 +403,7 @@ int     nomsg;
       presskeyfor("¶Ô²»Æð, ÄãÃ»ÓÐÉè¶¨Ë¿Â·. ÇëÏÈÉè¶¨Ë¿Â·.",t_lines-1);
       return 0;
    }
-   fscanf(fn,"%s",buf);
+   fscanf(fn,"%255s",buf);
    fclose(fn);
    if (!dashd(buf)) {
       presskeyfor("ÄãÉè¶¨µÄË¿Â·ÒÑ¶ªÊ§, ÇëÖØÐÂÉè¶¨.",t_lines-1);
@@ -642,7 +644,7 @@ void a_forward(char* path,ITEM* pitem, int mode)
                 default:
                         mesg = "È¡Ïû×ª¼Ä¶¯×÷.\n";
                 }
-                prints(mesg);
+                prints("%s", mesg);
         } else {
                 move(t_lines - 1, 0);
                 prints("ÎÞ·¨×ª¼Ä´ËÏîÄ¿.\n");
@@ -1029,7 +1031,7 @@ void a_newname(MENU *pm)
                 }
                 mesg = "µµÃû¸ü¸ÄÊ§°Ü!!";
         }
-        prints(mesg);
+        prints("%s", mesg);
         egetch();
 }
 
@@ -1516,7 +1518,7 @@ goto MACTEST_S_1;
                                 if (me.item[me.now]->host != NULL) {
                                         if (me.item[me.now]->fname[0] == '0') {
                                                 if (get_con(me.item[me.now]->host, me.item[me.now]->port) != -1) {
-                                                        char    tmpfile[30];
+                                                        char    tmpfile[STRLEN];
                                                         GOPHER  tmp;
                                                         extern GOPHER *tmpitem;
 
@@ -1614,7 +1616,7 @@ goto MACTEST_S_1;
                                 break;	/* youzi leave */
                 }
                 if (ch >= '0' && ch <= '9') {
-                        number = number * 10 + (ch - '0');
+                        number = number < 10000000 ? number * 10 + (ch - '0') : number;
                         ch = '\0';
                 } else {
                         number = 0;
@@ -1686,7 +1688,7 @@ MACTEST:
 		char *ptr;
 		strcpy(BMstr, bmstr + 4);
 		ptr = strtok(BMstr, " ,:;|&()\0\n");
-		if (strcmp(currentuser.userid, ptr))
+		if (ptr == NULL || strcmp(currentuser.userid, ptr))
 			me.level &= ~PERM_BOARDS;
 	}
         if (   strstr(me.mtitle, "(BM: BMS)")||strstr(me.mtitle, "(BM: SECRET)")
@@ -1783,7 +1785,7 @@ goto MACTEST;
                                                 Postfile(fname, bname, me.item[me.now]->title, 0);
                                                 move(3, 0);
                                                 sprintf(tmp, "[1mÒÑ¾­°ïÄã×ªÌùÖÁ %s °åÁË[m", bname);
-                                                prints(tmp);
+                                                prints("%s", tmp);
                                                 refresh();
                                                 sleep(1);
                                         }
@@ -1826,7 +1828,7 @@ goto MACTEST;
                                 if (me.item[me.now]->host != NULL) {
                                         if (me.item[me.now]->fname[0] == '0') {
                                                 if (get_con(me.item[me.now]->host, me.item[me.now]->port) != -1) {
-                                                        char    tmpfile[30];
+                                                        char    tmpfile[STRLEN];
                                                         GOPHER  tmp;
                                                         extern GOPHER *tmpitem;
 
@@ -1929,7 +1931,7 @@ goto MACTEST;
                                 break;	/* youzi leave */
                 }
                 if (ch >= '0' && ch <= '9') {
-                        number = number * 10 + (ch - '0');
+                        number = number < 10000000 ? number * 10 + (ch - '0') : number;
                         ch = '\0';
                 } else {
                         number = 0;
@@ -2131,12 +2133,16 @@ int AddPCorpus()
         getdata(6, 0, "ÇëÊäÈë¸öÈËÎÄ¼¯Ö®±êÌâ: ", title, 39, DOECHO, YEA);
         if(title[0] == '\0')
                 sprintf(title,"%s µÄ¸öÈËÎÄ¼¯",lookupuser.userid);
-        sprintf(title, "%-38.38s(BM: %s)", title, lookupuser.userid);
-        sprintf(digestpath,"%s/%c",digestpath,toupper(lookupuser.userid[0]));
+        {
+                char base[39];
+                snprintf(base, sizeof base, "%s", title);
+                sprintf(title, "%-38s(BM: %s)", base, lookupuser.userid);
+        }
+        sprintf(digestpath + strlen(digestpath), "/%c",toupper(lookupuser.userid[0]));
         sprintf(ftitle,"¸öÈËÎÄ¼¯ £­£­ (Ê××ÖÄ¸ %c)", toupper(lookupuser.userid[0]));
         //linkto(digestpath, ftitle, lookupuser.userid, title);
         linkto(digestpath, lookupuser.userid, title);
-        sprintf(personalpath, "%s/.Names", personalpath);
+        sprintf(personalpath + strlen(personalpath), "/.Names");
         if ((fn = fopen(personalpath, "w")) == NULL) {
                 return -1;
         }
@@ -2152,7 +2158,7 @@ int AddPCorpus()
                 sprintf(secu, "´´½¨¸öÈËÎÄ¼¯, ¸øÓè %s ÎÄ¼¯¹ÜÀíÈ¨ÏÞ", lookupuser.userid);
                 securityreport(secu);
                 move( 9,0);
-                prints(secu);
+                prints("%s", secu);
                 sethomefile(genbuf,lookupuser.userid,".announcepath");
                 report(genbuf);
                 if(fn = fopen(genbuf,"w+")) {
@@ -2195,7 +2201,7 @@ char   * digestdoent(int num, struct favdigest *ent)
         char buf2[256];
         char path[256];
         char title[80];
-        char type1[6], type2[6], owner[20];
+        char type1[32], type2[32], owner[20];
         int iscorpus=0;
         int tmp=0;
       //  char *p;

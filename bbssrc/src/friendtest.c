@@ -22,7 +22,7 @@ struct usertype
 	char userid[IDLEN + 2];
 	int tried;
 	int got;
-	time_t create;
+	disk_time_t create;
 }
 *users;
 int userst = 0;
@@ -360,7 +360,7 @@ int usermenu()
 		{
 			move(7 + i, 23 - strlen(users[i].userid) / 2 + 7);
 			setfcolor(GREEN, 1);
-			prints(users[i].userid);
+			prints("%s", users[i].userid);
 		}
 		move(7 + i, 31 + 14);
 		setfcolor(RED, 1);
@@ -392,7 +392,7 @@ int usermenu()
 		{
 			move(7 + i, 63 - strlen(users[userst - i - 1].userid) / 2 + 7 + 7 + 7);
 			setfcolor(GREEN, 1);
-			prints(users[userst - i - 1].userid);
+			prints("%s", users[userst - i - 1].userid);
 		}
 		move(7 + i, 71 + 14 + 7 + 7);
 		setfcolor(RED, 1);

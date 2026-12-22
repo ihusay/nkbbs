@@ -157,7 +157,7 @@ struct word * GetSubList(register char* tag, register struct word* list)
 	int     n;
 	wlist = NULL;
 	wcurr = NULL;
-	for (n = 0; tag[n] != '\0'; n++)
+	for (n = 0; tag[n] != '\0' && n < STRLEN - 1; n++)
 	{
 		tagbuf[n] = chartoupper(tag[n]);
 	}
@@ -224,6 +224,7 @@ int namecomplete(char *prompt, char *data)
 		clrtoeol();
 	}
 	temp = data;
+	*data = '\0';
 
 	if (toplev == NULL)
 		AddToNameList("");
@@ -352,7 +353,9 @@ int namecomplete(char *prompt, char *data)
 			move(y, x);
 			continue;
 		}
-		if (count < STRLEN)
+		if ((ch >= 0 && ch < ' ') || ch > 0xff)
+			continue;	/* control and function keys */
+		if (count < STRLEN - 1)
 		{
 			struct word *node;
 			*temp++ = ch;
@@ -422,7 +425,7 @@ int UserSubArray(char cwbuf[][IDLEN + 1], char cwlist[][IDLEN + 1], int cwnum, i
 		ch = cwlist[n][pos];
 		if (ch == key || ch == key2)
 		{
-			strcpy(cwbuf[num++], cwlist[n]);
+			memmove(cwbuf[num++], cwlist[n], IDLEN + 1);
 		}
 	}
 	return num;
@@ -443,6 +446,7 @@ int usercomplete(char *prompt, char *data)
 		clrtoeol();
 	}
 	temp = data;
+	*data = '\0';
 	cwlist = u_namearray(cwbuf, &cwnum, "");
 	getyx(&y, &x);
 	getyx(&origy, &origx);
@@ -561,7 +565,9 @@ int usercomplete(char *prompt, char *data)
 			move(y, x);
 			continue;
 		}
-		if (count < STRLEN)
+		if (ch >= 0 && ch < ' ')
+			continue;	/* control and function keys */
+		if (count < IDLEN)
 		{
 			int     n;
 			*temp++ = ch;

@@ -231,6 +231,8 @@ void goline(int n)
 	curr_window_line = 0;
 	top_of_win = p;
 	currline = p;
+	if (currpnt > currline->len)
+		currpnt = currline->len;
 }
 
 #ifdef ALLOWAUTOWRAP
@@ -383,8 +385,15 @@ register struct textline *line;
 		line->prev->next = line->next;
 	}
 
-	if (line)
-		free(line);
+	/* never leave the cursor or the top of the screen on a freed line */
+	if (top_of_win == line)
+		top_of_win = line->next != can_edit_end || !line->prev ? line->next : line->prev;
+	if (currline == line)
+	{
+		currline = line->next != can_edit_end || !line->prev ? line->next : line->prev;
+		currpnt = 0;
+	}
+	free(line);
 }
 /*
   split splits 'line' right before the character pos
@@ -396,7 +405,7 @@ void split( register struct textline *line, register int pos )
 
 	if ( pos > line->len )
 		return;
-	if(line->data[pos-1] & 0x80)
+	if(pos > 0 && line->data[pos-1] & 0x80)
 	{
 		for( patch = 0, i = pos - 1; i >= 0 && line->data[i] & 0x80; i-- )
 			patch ++;
@@ -454,7 +463,7 @@ int join( register struct textline *line)
 
 	if (!line->next || line->next == can_edit_end)
 		return YEA;
-	if (  (line->next->data[0]=='-')&&(line->next->data[1]='-')
+	if (  (line->next->data[0]=='-')&&(line->next->data[1]=='-')
 	        &&(line->next->len==2))
 		return YEA; //added by Tim,ignore sinature
 #ifdef ALLOWAUTOWRAP
@@ -465,9 +474,21 @@ int join( register struct textline *line)
 
 	ovfl =   line->len + line->next->len - linelen;
 #endif
+	/* colour codes do not count towards linelen but do take up space */
+	if (ovfl < 0 && line->len + line->next->len > WRAPMARGIN)
+		return YEA;
 
 	if (ovfl < 0 )
 	{
+		if (top_of_win == line->next)
+			top_of_win = line;
+		if (currline == line->next)
+		{	/* the cursor moves up with the text */
+			currline = line;
+			currpnt += line->len;
+			currln--;
+			curr_window_line = getlineno();
+		}
 		strcat(line->data, line->next->data);
 		line->len += line->next->len;
 		if(line->next->attr & M_MARK)
@@ -490,6 +511,8 @@ int join( register struct textline *line)
 
 		s = p->data + p->len - ovfl - 1;
 #endif
+		if (s < p->data || s > p->data + p->len)
+			return YEA;
 
 		while (s != p->data && *s == ' ')
 			s--;
@@ -521,7 +544,7 @@ int join( register struct textline *line)
 		p = line->next;
 #ifdef ALLOWAUTOWRAP
 
-		if( p->len >= 1 && p->len+1-num_ans_chr(p->data) < linelen )
+		if( p && p->len >= 1 && p->len < WRAPMARGIN && p->len+1-num_ans_chr(p->data) < linelen )
 		{
 #else
 		if( p->len >= 1 && p->len+1 < linelen )
@@ -544,7 +567,7 @@ void insert_char( register int ch )
 #ifdef	ALLOWAUTOWRAP
 
 	register int ansinum;
-	register struct textline *p = currline, *savep;
+	register struct textline *p = currline;
 #else
 
 	register struct textline *p = currline;
@@ -557,8 +580,6 @@ void insert_char( register int ch )
 		return;
 	}
 #ifdef	ALLOWAUTOWRAP
-	savep = p;
-	i = currln;
 	for(ansinum = num_ans_chr( p->data );p->len - ansinum> linelen;)
 	{
 		ansinum = seekthestr(p->data, linelen);
@@ -566,8 +587,9 @@ void insert_char( register int ch )
 		p = p-> next;
 		ansinum = num_ans_chr( p->data );
 	}
-	p = savep;
-	currln = i;
+	p = currline;	/* split() moves the cursor along with its text */
+	if (currpnt > p->len)
+		currpnt = p->len;
 #endif
 
 	if (currpnt < p->len && !insert_character)
@@ -627,7 +649,7 @@ void insert_char( register int ch )
 	if (wordwrap && p->len >= 1)
 	{//如果是词，且其后没有空格，则自动补上空格
 		i = p->len;
-		if (p->data[i - 1] != ' ')
+		if (p->data[i - 1] != ' ' && i < WRAPMARGIN)
 		{
 			p->data[i] = ' ';
 			p->data[i + 1] = '\0';
@@ -680,7 +702,8 @@ void delete_char()
 	if(currDEC)
 		currpnt --;
 	for (i = currpnt; i != currline->len; i++)
-		currline->data[i] = currline->data[i + 1 + patch];
+		currline->data[i] = i + 1 + patch < currline->len ?
+			currline->data[i + 1 + patch] : '\0';
 	currline->len--;
 	if(patch)
 		currline->len--;
@@ -796,13 +819,13 @@ int write_posts()
 		char    author[IDLEN + 1];
 		char    board[18];
 		char    title[66];
-		time_t  date;
+		disk_time_t date;
 		int     number;
 	}
 	postlog;
 	if(strcmp(currboard,"Blessing"))
 	      //if (junkboard() || normal_board(currboard) != 1)
-		if ((getbcache(currboard)->flag2&NOTOPTEN_FLAG) || normal_board(currboard) != 1)
+		if ((board_or_empty(currboard)->flag2&NOTOPTEN_FLAG) || normal_board(currboard) != 1)
 		      return;//loveni
 	now = time(0);
 	strcpy(postlog.author, currentuser.userid);
@@ -858,7 +881,7 @@ void write_header(FILE *fp, int mode)
 
 	uname[NAMELEN-1] = '\0';
 	save_title[STRLEN - 10] = '\0';
-	bp = getbcache(currboard);
+	bp = board_or_empty(currboard);
 	noname = bp->flag & ANONY_FLAG;
 	if(!(bp->flag & OUT_FLAG))
 		local_article = YEA;
@@ -961,7 +984,7 @@ void valid_article(char *pmt, char *abort, int sure)
 	/* add for 'FILTER' */
 	badwords = NA;
 	if(strcmp(currboard,"NanKaiBBS"))
-	if(!(getbcache(currboard)->flag2&NOFILTER_FLAG))//loveni
+	if(!(board_or_empty(currboard)->flag2&NOFILTER_FLAG))//loveni
 	if ((bad_words(p->data) || bad_words(save_title))
 	        &&(uinfo.mode==POSTING || uinfo.mode==EDIT))
 		badwords = YEA;
@@ -972,7 +995,7 @@ void valid_article(char *pmt, char *abort, int sure)
 		while (p && p != can_edit_end)
 		{
 			ch = p->data[0];
-			if(!(getbcache(currboard)->flag2&NOFILTER_FLAG))//loveni
+			if(!(board_or_empty(currboard)->flag2&NOFILTER_FLAG))//loveni
 			if ((bad_words(p->data) || bad_words(save_title))
 			        &&(uinfo.mode==POSTING || uinfo.mode==EDIT))
 				badwords = YEA;
@@ -1109,7 +1132,7 @@ int write_file(char *filename,int write_header_to_file,int addfrom, int sure)
 		if (strcmp(save_title, buf) && strlen(buf) != 0)
 		{
 			check_title(buf);
-			if(!(getbcache(currboard)->flag2&NOFILTER_FLAG))//loveni
+			if(!(board_or_empty(currboard)->flag2&NOFILTER_FLAG))//loveni
 			if(!bad_words(buf))// add for 'FILTER'
 			{
 				strncpy(save_title, buf, STRLEN);
@@ -1206,7 +1229,7 @@ int write_file(char *filename,int write_header_to_file,int addfrom, int sure)
 		//      char    ipshow[60];
 		extern struct postheader header;
 		struct shortfile *bp;
-		bp = getbcache(currboard);
+		bp = board_or_empty(currboard);
 		noidboard = (bp->flag & ANONY_FLAG) && (header.chk_anony);
 		color = (currentuser.numlogins % 7) + 31;
 		setuserfile(fname, "signatures");
@@ -1312,7 +1335,7 @@ void display_buffer()
 	for (p = top_of_win, i = 0; i < t_lines - 1; i++)
 	{
 		move(i, 0);
-		if (p != can_edit_end)
+		if (p != can_edit_end && p != NULL)
 		{
 			shift = (currpnt + 2 > STRLEN) ?
 			        (currpnt / (STRLEN - scrollen)) * (STRLEN - scrollen) : 0;
@@ -1325,7 +1348,7 @@ void display_buffer()
 			{
 				showansi = 1;
 				clear_whole_line(i);
-				cstrnput(p->data + shift);
+				cstrnput(p->data + Min(shift, p->len));
 			}
 			else
 			{
@@ -1522,16 +1545,33 @@ void process_MARK_action(int arg, char *msg)
 		mark_on = mark_block();
 		if (mark_on && !(currline->attr & M_MARK))
 		{
-			for (p = mark_begin; p != can_edit_end; p = p->next)
+			/* Inserting can join and free the marked lines, so copy them first. */
+			char *copy, *s;
+			size_t size = 1;
+
+			for (p = mark_begin; p && p != can_edit_end && p->attr & M_MARK; p = p->next)
+				size += strlen(p->data) + 1;
+			copy = malloc(size);
+			if (copy == NULL)
+				break;
+			s = copy;
+			for (p = mark_begin; p && p != can_edit_end && p->attr & M_MARK; p = p->next)
 			{
-				if (p->attr & M_MARK)
-				{
-					ve_insert_str(p->data);
-					split(currline, currpnt);
-				}
-				else
-					break;
+				size_t n = strlen(p->data);
+
+				memcpy(s, p->data, n);
+				s += n;
+				*s++ = '\n';
 			}
+			*s = '\0';
+			for (s = copy; *s; s++)
+			{
+				if (*s == '\n')
+					split(currline, currpnt);
+				else
+					insert_char(*s);
+			}
+			free(copy);
 			//strcpy(msg, "区块标记已经粘贴到光标处");
 			break;
 		}
@@ -1621,7 +1661,7 @@ int process_ESC_action(int action, int arg)
 			if (mark_on)
 			{
 				struct textline *p;
-				for (p = mark_begin; p != can_edit_end; p = p->next)
+				for (p = mark_begin; p && p != can_edit_end; p = p->next)
 				{
 					if (p->attr & M_MARK)
 						fprintf(fp, "%s\n", p->data);
@@ -1997,12 +2037,12 @@ void vedit_key(int ch)
 	if (currline->attr & M_MARK)
 	{
 		showansi = 1;
-		cstrnput(currline->data + shift);
+		cstrnput(currline->data + Min(shift, currline->len));
 		showansi = 0;
 	}
 	else
 	{
-		strnput(currline->data + shift);
+		strnput(currline->data + Min(shift, currline->len));
 		clrtoeol();
 	}
 }

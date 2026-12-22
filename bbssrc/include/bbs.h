@@ -252,7 +252,7 @@ extern  char ULIST[];
 
 #define SCREEN_SIZE (23)         /* Used by read menu  */
 
-extern  scrint;               /* Set when screen has been initialized */
+extern int scrint;               /* Set when screen has been initialized */
 /* Used by namecomplete *only* */
 
 extern int digestmode;            /*To control Digestmode*/
@@ -278,8 +278,8 @@ extern char someoneDIR[];
 extern int         nettyNN;
 extern char netty_path[] ;
 extern char netty_board[] ;
-extern char currboard[] ;       /* name of currently selected board */
-extern char currBM[] ;          /* BM of currently selected board */
+extern char currboard[20] ;       /* name of currently selected board */
+extern char currBM[59] ;          /* BM of currently selected board */
 
 extern int selboard ;           /* THis flag is true if above is active */
 
@@ -296,8 +296,8 @@ extern jmp_buf byebye ;        /* Used for exception condition like I/O error*/
 //extern struct commands dellist[] ;
 //extern struct commands maintlist[] ;
 
-extern char save_title[] ;    /* These are used by the editor when inserting */
-extern char save_filename[] ; /* header information */
+extern char save_title[STRLEN] ;    /* These are used by the editor when inserting */
+extern char save_filename[4096] ; /* header information */
 extern int in_mail ;
 extern int dumb_term ;
 extern int showansi;
@@ -397,11 +397,62 @@ extern    int  KEY_ESC_arg;
 /* ============================================ */
 
 /* Added by deardragon 1999.11.2 */
-extern char	datestring[];
+extern char	datestring[30];
 /* Added End. */
 
 /* Efan: ÎÄÕÂÖÃµ× */
 #define	MAX_BRD_ONTOP	6
 #define GOOD_BRC_NUM  100
+#ifdef NKBBS_LOCAL
+int local_cache_init(void);
+void detach_shm(void *);
+#else
+#define detach_shm shmdt
+#endif
+#ifdef NKBBS_LOCAL
+#include "bounded.h"
+#endif
+#ifdef NKBBS_TELNET
+#include "record_io.h"
+void logattempt(char *, char *);
+#ifdef MAILCHECK
+#error "Local sites must not send registration mail"
+#endif
+/* These take a 64-bit time_t and must see a prototype when given 32-bit times. */
+int ptime(char *, time_t *, int);
+void board_usage(char *, time_t);
+void countdays(int *, int *, int *, time_t);
+int getdatestring(time_t, int);
+/* Cross-module pointer returns must be declared before use on LP64. */
+void *attach_shm(char *, int, int);
+void *attach_shm2(char *, int, int, int *);
+struct shortfile *getbcache(char *);
+struct user_info *t_search(char *, int);
+struct keeploc *getkeep(char *, int, int);
+char *idle_str(struct user_info *);
+char *ModeType(int);
+char *Cdate(time_t *);
+char *genpasswd(char *);
+char *crypt1(char *, char *);
+char *horoscope(int, int);
+char *bbs_experience(int);
+char *cperf(int);
+char *cnumposts(int);
+char *rtrim(char *);
+/* These fill the caller's buffer, which must hold at least STRLEN bytes. */
+char *sethomepath(char buf[static STRLEN], char *);
+char *sethomefile(char buf[static STRLEN], char *, char *);
+char *setuserfile(char buf[static STRLEN], char *);
+char *setbpath(char buf[static STRLEN], char *);
+char *setmdir(char buf[static STRLEN], char *);
+int setbdir(char buf[static STRLEN], char *);
+int setbfile(char buf[static STRLEN], char *, char *);
+int setmailfile(char buf[static STRLEN], char *, char *);
+void setvfile(char buf[static STRLEN], char *, char *);
+int namecomplete(char *, char data[static STRLEN]);
+int usercomplete(char *, char data[static IDLEN + 2]);
+struct shortfile *board_or_empty(char *);
+#endif
+
 #endif /* of _BBS_H_ */
 

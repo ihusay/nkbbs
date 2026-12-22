@@ -28,10 +28,15 @@ $Id: struct.h,v 1.3 2010-07-05 04:58:44 madoldman Exp $
    rebuilding the PASSWDS file (and it's only a lil ole int anyway).
 */
 typedef unsigned char uschar;
+/* Times stored in site files stay 32 bits wide, as the original i386 build
+   wrote them. Never pass the address of one to a time_t * parameter. */
+#include <stdint.h>
+typedef int32_t disk_time_t;
+
 struct userec
 {                  /* Structure used to hold information in */
 	char            userid[IDLEN+2];   /* PASSFILE */
-	time_t          firstlogin;
+	disk_time_t          firstlogin;
 	char            lasthost[16];
 	unsigned int    numlogins;
 	unsigned int    numposts;
@@ -40,7 +45,7 @@ struct userec
 
 	unsigned int    money;   /* 存款 */
 	unsigned int    bet;     /* 贷款 */
-	time_t		dateforbet;
+	disk_time_t		dateforbet;
 #endif
 
 	char            flags[2];
@@ -57,21 +62,21 @@ struct userec
 	char            termtype[16];
 	char            reginfo[STRLEN-16];
 	unsigned int    userlevel;
-	time_t          lastlogin;
-	time_t          lastlogout;/* 最近离线时间 */
-	time_t          stay;
+	disk_time_t          lastlogin;
+	disk_time_t          lastlogout;/* 最近离线时间 */
+	disk_time_t          stay;
 	char            realname[NAMELEN];
 	char            address[STRLEN];
 	char            email[STRLEN-12];
 	unsigned int    nummails;
-	time_t          lastjustify;
+	disk_time_t          lastjustify;
 	char            gender;
 	unsigned char   birthyear;
 	unsigned char   birthmonth;
 	unsigned char   birthday;
 	int             signature;
 	unsigned int    userdefine;
-	time_t          notedate;
+	disk_time_t          notedate;
 	int             noteline;
 };
 
@@ -235,7 +240,7 @@ struct pattern
         char file[16];
         char name[STRLEN];
         char author[IDLEN+1];
-        time_t time;
+        disk_time_t time;
         int question;
         char buf[11];      //sizeof  128
 };
@@ -244,7 +249,7 @@ struct compact
         int total;
         char name[STRLEN];
         char author[IDLEN+1];
-        time_t time;
+        disk_time_t time;
         int dir;
         char buf[3];
 };
@@ -263,8 +268,8 @@ struct question
 //add for telnet下设置web推荐
 struct rmd
 {
-    time_t  rmdtime;
-    time_t  psttime;
+    disk_time_t  rmdtime;
+    disk_time_t  psttime;
     char en[STRLEN];
     char cn[STRLEN];
     char owner[16];
@@ -279,5 +284,4 @@ struct uuid_st
 	char uuid[33];
 	char owner[IDLEN + 1];
 	char reger[IDLEN + 1];
-}
-
+};

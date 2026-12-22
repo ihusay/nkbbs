@@ -1,3 +1,6 @@
+ifeq ($(shell uname -s),Linux)
+include linux.mk
+else
 # Generated automatically from Makefile.in by configure.
 
 # Makefile for Firebird BBS 3.0 SM series
@@ -95,3 +98,5 @@ cleanall: clean
 		echo "<-- $$x"; \
 		echo " "; \
 	done
+
+endif

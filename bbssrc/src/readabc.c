@@ -3,7 +3,7 @@
 
 char    tname[STRLEN];
 char    fname[STRLEN];
-extern char currboard[STRLEN];
+
 extern char someoneID[31];
 
 int marked_all(int type)

@@ -41,6 +41,7 @@ int		tmpmode;//add by bluetent 2002-10-30
 int		iswwwmode;//add by bluetent 2002-10-30
 extern int	forceresolve;
 
+#ifndef NKBBS_LOCAL
 void attach_err(int shmkey, char* name, int err)
 {
 	sprintf(genbuf, "Error! %s error #%d! key = %x.\n", name, err, shmkey);
@@ -51,7 +52,7 @@ void attach_err(int shmkey, char* name, int err)
 int search_shmkey(char *keyname)
 {
 	int     i = 0, found = 0;
-	while (shmkeys[i].key != NULL)
+	while (shmkeys[i].key[0])
 	{
 		if (strcmp(shmkeys[i].key, keyname) == 0)
 		{
@@ -74,7 +75,7 @@ void* attach_shm(char* shmstr, int defaultkey, int shmsize)
 	void   *shmptr;
 	int     shmkey, shmid;
 	shmkey = search_shmkey(shmstr);
-	if (shmkey < 1024)
+	if (!shmkey)
 		shmkey = defaultkey;
 	shmid = shmget(shmkey, shmsize, 0);
 	if (shmid < 0)
@@ -95,6 +96,8 @@ void* attach_shm(char* shmstr, int defaultkey, int shmsize)
 	}
 	return shmptr;
 }
+
+#endif
 
 int fillbcache(struct boardheader* fptr)
 {
@@ -140,6 +143,17 @@ int apply_boards(int (*func)())
 			if ((*func) (&bcache[i]) == QUIT)
 				return QUIT;
 	return 0;
+}
+
+/* For callers that only read flags: a blank entry when there is no such board. */
+struct shortfile *board_or_empty(char *bname)
+{
+	static struct shortfile empty;
+	struct shortfile *bp = getbcache(bname);
+	if (bp != NULL)
+		return bp;
+	memset(&empty, 0, sizeof(empty));
+	return &empty;
 }
 
 struct shortfile * getbcache(char* bname)
@@ -362,15 +376,11 @@ int getnewutmpent( struct user_info *up)
 	struct user_info *uentp;
 	time_t  now;
 	int     i, n, num[2];
-	FILE * fp;
 
-        fp=fopen(ULIST, "rw+");
-	utmpfd = fileno(fp);
+	utmpfd = open(ULIST, O_RDWR | O_CREAT, 0600);
 	if (utmpfd < 0)
 		return -1;
         
-	flock(utmpfd, LOCK_EX);
-
 	resolve_utmp();
 	flock(utmpfd, LOCK_EX);
 	if (utmpshm->max_login_num < count_users)
@@ -609,12 +619,13 @@ int who_callme( struct user_info* uentp, int(*fptr)(), int farg, int me )
 	return 0;
 }
 
+#ifndef NKBBS_LOCAL
 void *attach_shm2(char* shmstr, int defaultkey, int shmsize, int* iscreate)
 {
 	void *shmptr;
 	int shmkey, shmid;
 	shmkey = search_shmkey(shmstr);
-	if (shmkey < 1024)
+	if (!shmkey)
 		shmkey = defaultkey;
 	shmid = shmget(shmkey, shmsize, 0);
 	if (shmid < 0)
@@ -637,4 +648,4 @@ void *attach_shm2(char* shmstr, int defaultkey, int shmsize, int* iscreate)
 	}
 	return shmptr;
 }
-
+#endif

@@ -25,7 +25,7 @@ void check_title(char *title)
 int post_header(struct postheader* header)
 {
 	int     anonyboard = 0;
-	char    r_prompt[20], mybuf[256], ans[5],pt[16];
+	char    r_prompt[20], mybuf[256], ans[5],pt[32];
 	char    titlebuf[STRLEN];
 	struct shortfile *bp;
 #ifdef RNDSIGN
@@ -59,7 +59,7 @@ int post_header(struct postheader* header)
 		header->include_mode = 'S';
 	} else
 		titlebuf[0] = '\0';
-	bp = getbcache(currboard);
+	bp = board_or_empty(currboard);
 	if (header->postboard)
 		anonyboard = bp->flag & ANONY_FLAG;
 	header->chk_anony = (anonyboard) ? 0 : 0;
@@ -204,7 +204,7 @@ int check_anonyboard(char* currboard)
 {
 	struct shortfile *bp;
 	int     anonyboard = 0;
-	bp = getbcache(currboard);
+	bp = board_or_empty(currboard);
 	anonyboard = bp->flag & ANONY_FLAG;
 	if (anonyboard == 8)
 	{

@@ -42,54 +42,6 @@ int flock(int fd, int op)
 }
 #endif
 
-int safewrite(int fd, char *buf, int size)
-{
-	int     cc, sz = size, origsz = size;
-	char   *bp = buf;
-
-	do
-	{
-		cc = write(fd, bp, sz);
-		if ((cc < 0) && (errno != EINTR))
-		{
-			report("safewrite err!");
-			return -1;
-		}
-		if (cc > 0)
-		{
-			bp += cc;
-			sz -= cc;
-		}
-	}
-	while (sz > 0);
-	return origsz;
-}
-
-
-long get_num_records(char* filename, int size)
-{
-	struct stat st;
-	if (stat(filename, &st) == -1)
-		return 0;
-	return (st.st_size / size);
-}
-
-int append_record(char* filename, char* record, int size)
-{
-	int     fd;
-	if ((fd = open(filename, O_WRONLY | O_CREAT, 0644)) == -1)
-	{
-		report("open file error in append_record()");
-		return -1;
-	}
-	flock(fd, LOCK_EX);
-	lseek(fd, 0, SEEK_END);
-	if (safewrite(fd, record, size) == -1)
-		report("apprec write err!");
-	flock(fd, LOCK_UN);
-	close(fd);
-	return 0;
-}
 void toobigmesg()
 {
 	report("record size too big!!\n");
@@ -208,97 +160,6 @@ int count_zone(char *filename,char *zonename)
         return num;
 }
 */
-int get_record(char *filename,char *rptr,int size,int id)
-{
-	int     fd;
-	if ((fd = open(filename, O_RDONLY, 0)) == -1)
-		return -1;
-	if (lseek(fd, (off_t) (size * (id - 1)), SEEK_SET) == -1)
-	{
-		close(fd);
-		return -1;
-	}
-	if (read(fd, rptr, size) != size)
-	{
-		close(fd);
-		return -1;
-	}
-	close(fd);
-	return 0;
-}
-
-int get_records(char* filename, char* rptr, int size, int id, int number)
-{
-	int     fd;
-	int     n;
-	if ((fd = open(filename, O_RDONLY, 0)) == -1)
-		return -1;
-	if (lseek(fd, (off_t) (size * (id - 1)), SEEK_SET) == -1)
-	{
-		close(fd);
-		return 0;
-	}
-	if ((n = read(fd, rptr, size * number)) == -1)
-	{
-		close(fd);
-		return -1;
-	}
-	close(fd);
-	return (n / size);
-}
-
-int substitute_record(char *filename, char *rptr, int size, int id)
-{
-	int     fd;
-	int	numr;
-	if(id < 1)
-	{
-		report("substitue_record(...) id <= 0");
-		return -1;
-	}
-	if(id > 70000)
-	{ // if id too big, maybe error!
-		report("substitue_record(...) id > 70000");
-		return -1;
-	}
-	numr = get_num_records (filename, size);
-	if (id > numr)
-	{
-		/*
-				setbfile (genbuf, currboard, ".top");
-				id = id - numr;
-				fd = open (genbuf, O_RDWR);
-				if (fd == -1) return -1;
-				flock (fd, LOCK_EX);
-				if (lseek (fd, (off_t) (size * (id -1)), SEEK_SET) == -1) {
-					report ("subrec seek err");
-				}
-				else {
-					if (safewrite (fd, rptr, size) != size)
-						report ("subrec write err");
-				}
-				flock (fd, LOCK_UN);
-				close (fd);
-		*/
-		return 0;
-	}
-	if((fd=open(filename,O_WRONLY|O_CREAT,0644))==-1)
-		return -1;
-	flock(fd, LOCK_EX);
-	if(lseek(fd, (off_t) (size * (id - 1)), SEEK_SET) == -1)
-	{
-		report("subrec seek err");
-	}
-	else
-	{
-		if (safewrite(fd, rptr, size) != size)
-			report("subrec write err");
-	}
-	flock(fd, LOCK_UN);
-	close(fd);
-	return 0;
-}
-
 void tmpfilename(char *filename, char *tmpfile, char *deleted)
 {
 	char   *ptr, *delfname, *tmpfname;
@@ -466,7 +327,7 @@ int delete_range(char *filename, int id1, int id2, int delg, int modenow)
 			{
 				if((judgefp=fopen(fullpath,"r"))!=NULL)
                                 {
-                                        close(judgefp);
+                                        fclose(judgefp);
                                         unlink(fullpath);
                                 }
 			}

@@ -426,7 +426,7 @@ void printacbar()
 	int x,y;
 
 	getyx(&y,&x);
-	bp = getbcache(DEFAULTBOARD);
+	bp = board_or_empty(DEFAULTBOARD);
 	move(2,0);
 	if(bp->flag&VOTE_FLAG)
 		prints(" [1;36m©°¡ª¡ª¡ª¡ª¡ª¡ª¡ª¡ª¡ª¡ª¡ª©È[37mÏµÍ³Í¶Æ±ÖÐ [ Config->Vote ] [36m©À¡ª¡ª¡ª¡ª¡ª¡ª¡ª¡ª¡ª¡ª©´ [m\n");
@@ -797,7 +797,7 @@ int rawmore_topten(char *filename, int promptend, int row, int numlines, int stu
 	{
 		sprintf(tempbuf,"%s","\033[33m                 °´ÏàÓ¦Êý×Ö£¨1£­9£­0£©½øÈëÏàÓ¦°åÃæ£¬°´ÆäËûÈÎÒâ¼ü·µ»Ø\033[0m");
 		move(t_lines - 1,0);
-		prints(tempbuf);
+		prints("%s", tempbuf);
 		ch=egetch();
 		if(ch>='0'&&ch<='9')
 		{
@@ -812,6 +812,7 @@ int rawmore_topten(char *filename, int promptend, int row, int numlines, int stu
 			{
 				index=10;
 			}
+			memset(s1, 0, sizeof(s1));	/* short lines leave the columns below empty */
 			for(i=1;i<index;i++)
 			{
 				if(fgets(s1,255,fp)<0)
@@ -824,8 +825,10 @@ int rawmore_topten(char *filename, int promptend, int row, int numlines, int stu
 				}
 			}
 			fgets(s1, 255, fp);
-                	sscanf(s1+45, "%s", brd);
-                	sscanf(s1+122, "%s", id);
+                	brd[0] = id[0] = '\0';
+                	sscanf(s1+45, "%255s", brd);
+                	sscanf(s1+122, "%15s", id);
+                	memset(s1, 0, sizeof(s1));
                 	fgets(s1, 255, fp);
                 	strsncpy(title, s1+27, 60);
 			fclose(fp);

@@ -22,7 +22,7 @@ SDL *curr_slot, *curr_grp, *last_grp, *curr_item;
 char f_size;
 char log[2000];
 
-extern char quote_file[];
+extern char quote_file[120];
 #undef DEBUG
 #ifdef DEBUG
 void show(str, no)
@@ -417,10 +417,11 @@ int sdl_del()
 	return 1;
 }
 
-void short_stamp(char* str, time_t* chrono)
+void short_stamp(char* str, disk_time_t* chrono)
 {
 	struct tm *ptime;
-	ptime = localtime(chrono);
+	time_t t = *chrono;
+	ptime = localtime(&t);
 	sprintf(str, "%2d/%02d", ptime->tm_mon + 1, ptime->tm_mday);
 }
 
@@ -451,7 +452,7 @@ int slot_stamp(char* folder, SLOT* slot, char* fpath)
 		//rc = f_ln(flink, fpath);
 		if (rc >= 0)
 		{
-			memset(slot, 0, sizeof(slot));
+			memset(slot, 0, sizeof(*slot));
 			slot->chrono = t;
 			strcpy(slot->fn, --fname);
 			short_stamp(slot->date, &(slot->chrono));

@@ -238,7 +238,7 @@ int chat_recv(int fd, char* chatid)
 				chat_clear();
 				break;
 			case 'n':
-				strncpy(chatid, bptr + 2, 8);
+				nk_strncpy(chatid, CHAT_IDLEN + 1, bptr + 2, 8);
 				print_chatid(chatid);
 				clrtoeol();
 				break;
@@ -295,7 +295,7 @@ void fixchatid(char* chatid)
 
 int ent_chat(char* chatbuf)
 {
-	char    inbuf[80], chatid[CHAT_IDLEN], lastcmd[MAXLASTCMD][80], *ptr;
+	char    inbuf[80], chatid[CHAT_IDLEN + 1], lastcmd[MAXLASTCMD][80], *ptr;
 	struct sockaddr_in sin;
 	struct hostent *h;
 	int     cfd, cmdpos, ch;
@@ -330,7 +330,7 @@ int ent_chat(char* chatbuf)
 	if ((chatroom == 1) && (stationrec = fopen("etc/chatstation", "r")) != NULL)
 	{
 		i = 0;
-		while (fgets(inbuf, STRLEN, stationrec) != NULL)
+		while (i < 12 && fgets(inbuf, STRLEN, stationrec) != NULL)
 		{
 			if(inbuf[0]=='#')
 				continue;
@@ -769,7 +769,7 @@ void query_user(char *arg)
 	sprintf(msg,
 	        "ÐÅÏä: [[1;5;32m%2s[m]£¬¾­ÑéÖµ: [[1;32m%d[m]([1;36m%s[m)"
 	        " ±íÏÖÖµ: [[1;32m%d[m]([1;36m%s[m) ÉúÃüÁ¦: [[1;32m%d[m]",
-	        (check_query_mail(qry_mail_dir) == 1) ? "ÐÅ" : "  ", exp, cexp(exp),
+	        (check_query_mail(qry_mail_dir) == 1) ? "ÐÅ" : "  ", exp, bbs_experience(exp),
 	        perf, cperf(perf), compute_user_value(&lookupuser));
 	printchatline(msg);
 	if(online)
@@ -1135,7 +1135,7 @@ void define_alias(char* arg)
 		strncpy(chat_aliases[chat_alias_count].cmd,arg,8);
 		chat_aliases[chat_alias_count].cmd[8]=0;
 		strncpy(chat_aliases[chat_alias_count].action,action,80);
-		chat_aliases[chat_alias_count].action[81]=0;
+		chat_aliases[chat_alias_count].action[80]=0;
 		sprintf(buf,"×Ô¶¨Òåalias-%sÒÑ¾­´´½¨\n",arg);
 		printchatline(buf);
 		i=chat_alias_count;

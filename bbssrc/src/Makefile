@@ -22,22 +22,8 @@ CSIE_DEF = $(CSIE_DEF)
 ###        You needn't modify the following stuff      ######
 #############################################################
 PROGNAME = bbsd
-CFILE	 = admintool.c announce.c bbs.c bbsd.c bbsgopher.c bcache.c bm.c \
-	   boards.c chat.c comm_lists.c delete.c edit.c fileshm.c goodbye.c \
-	   help.c io.c list.c mail.c main.c maintain.c modetype.c more.c \
-	   namecomplete.c pass.c postheader.c read.c record.c crypt.c\
-	   register.c screen.c sendmsg.c stuff.c talk.c term.c sec_hand.c\
-	   userinfo.c vote.c xyz.c readabc.c cal.c friendtest.c five.c\
-	 addressbook.c killer.c select.c emailauth.c
-
-
-COBJS	 = admintool.o announce.o bbs.o bbsd.o bbsgopher.o bcache.o bm.o \
-	   boards.o chat.o comm_lists.o delete.o edit.o fileshm.o goodbye.o \
-	   help.o io.o list.o mail.o main.o maintain.o modetype.o more.o \
-	   namecomplete.o pass.o postheader.o read.o record.o crypt.o\
-	   register.o screen.o sendmsg.o stuff.o talk.o term.o sec_hand.o\
-	   userinfo.o vote.o xyz.o readabc.o cal.o friendtest.o five.o \
-	    addressbook.o killer.o select.o emailauth.o
+include sources.mk
+COBJS = $(CFILE:.c=.o)
 
 GARBAGE  = a.out core installchatd chatd bbsrf thread *~ *.BAK
 

@@ -24,10 +24,7 @@ $Id: comm_lists.c,v 1.5 2009-12-24 03:38:36 madoldman Exp $
 */
 #include <dlfcn.h>
 #include "bbs.h"
-#define SC_BUFSIZE              20480
-#define SC_KEYSIZE              256
-#define SC_CMDSIZE              256
-#define sysconf_ptr( offset )   (&sysconf_buf[ offset ]);
+#include "menu_cache.h"
 
 #ifndef DLM
 #undef  ALLOWGAME
@@ -38,18 +35,9 @@ struct smenuitem
 	int     line, col, level;
 	char   *name, *desc, *arg;
 	int     (*fptr) ();
-}
-*menuitem;
-
-struct sdefine
-{
-	char   *key, *str;
-	int     val;
-}
-*sysvar;
-
-char   *sysconf_buf;
-int     sysconf_menu, sysconf_key, sysconf_len;
+};
+static struct smenuitem menuitem[MENU_ITEMS];
+static struct menu_config config;
 int     domenu();
 int     Announce(), Personal(),Boards(), EGroup(), Info(), Goodbye();
 int     New(), Post(), GoodBrds(),Read(), Select(), Quick_Select(), Users(), Welcome();
@@ -417,48 +405,6 @@ int exec_mbem(char *s)
 }
 #endif
 
-void encodestr(register char* str)
-{
-	register char ch, *buf;
-	int     n;
-	buf = str;
-	while ((ch = *str++) != '\0')
-	{
-		if (*str == ch && str[1] == ch && str[2] == ch)
-		{
-			n = 4;
-			str += 3;
-			while (*str == ch && n < 100)
-			{
-				str++;
-				n++;
-			}
-			*buf++ = '\01';
-			*buf++ = ch;
-			*buf++ = n;
-		}
-		else
-			*buf++ = ch;
-	}
-	*buf = '\0';
-}
-
-void decodestr(register char* str)
-{
-	register char ch;
-	int     n;
-	while ((ch = *str++) != '\0')
-		if (ch != '\01')
-			outc(ch);
-		else if (*str != '\0' && str[1] != '\0')
-		{
-			ch = *str++;
-			n = *str++;
-			while (--n >= 0)
-				outc(ch);
-		}
-}
-
 void* sysconf_funcptr(char* func_name, int* type)
 {
 	int     n = 0;
@@ -478,341 +424,37 @@ void* sysconf_funcptr(char* func_name, int* type)
 	return NULL;
 }
 
-void* sysconf_addstr(char* str)
+char *sysconf_str(char *key)
 {
-	int     len = sysconf_len;
-	char   *buf;
-	buf = sysconf_buf + len;
-	strcpy(buf, str);
-	sysconf_len = len + strlen(str) + 1;
-	return buf;
+	return menu_text(&config, key);
 }
 
-char* sysconf_str(char* key)
+static void init_menu(int rebuild)
 {
-	int     n;
-	for (n = 0; n < sysconf_key; n++)
-		if (strcmp(key, sysvar[n].key) == 0)
-			return (sysvar[n].str);
-	return NULL;
-}
-
-int sysconf_eval(char* key)
-{
-	int     n;
-	for (n = 0; n < sysconf_key; n++)
-		if (strcmp(key, sysvar[n].key) == 0)
-			return (sysvar[n].val);
-	if (*key < '0' || *key > '9')
+	unsigned i;
+	int type;
+	if (menu_load(&config, "etc/sysconf.ini", "sysconf.img", rebuild) < 0)
 	{
-		sprintf(genbuf, "sysconf: unknown key: %s.", key);
-		report(genbuf);
+		report("Invalid menu configuration");
+		exit(1);
 	}
-	return (strtol(key, NULL, 0));
-}
-
-void sysconf_addkey(char *key, char* str, int val)
-{
-	int     num;
-	if (sysconf_key < SC_KEYSIZE)
+	for (i = 0; i < config.count; i++)
 	{
-		if (str == NULL)
-			str = sysconf_buf;
-		else
-			str = sysconf_addstr(str);
-		num = sysconf_key++;
-		sysvar[num].key = sysconf_addstr(key);
-		sysvar[num].str = str;
-		sysvar[num].val = val;
+		const struct menu_entry *e = config.items + i;
+		struct smenuitem *item = menuitem + i;
+		item->line = e->line;
+		item->col = e->col;
+		item->level = e->level;
+		item->name = config.strings + e->name;
+		item->desc = config.strings + e->desc;
+		item->arg = config.strings + e->arg;
+		item->fptr = sysconf_funcptr(config.strings + e->command, &type);
 	}
 }
 
-void sysconf_addmenu(FILE* fp, char* key)
+void load_sysconf(void)
 {
-	struct smenuitem *pm;
-	char    buf[256];
-	char   *cmd, *arg[5], *ptr;
-	int     n;
-	sysconf_addkey(key, "menu", sysconf_menu);
-	while (fgets(buf, sizeof(buf), fp) != NULL && buf[0] != '%')
-	{
-		cmd = strtok(buf, " \t\n");
-		if (cmd == NULL || *cmd == '#')
-		{
-			continue;
-		}
-		arg[0] = arg[1] = arg[2] = arg[3] = arg[4] = "";
-		n = 0;
-		for (n = 0; n < 5; n++)
-		{
-			if ((ptr = strtok(NULL, ",\n")) == NULL)
-				break;
-			while (*ptr == ' ' || *ptr == '\t')
-				ptr++;
-			if (*ptr == '"')
-			{
-				arg[n] = ++ptr;
-				while (*ptr != '"' && *ptr != '\0')
-					ptr++;
-				*ptr = '\0';
-			}
-			else
-			{
-				arg[n] = ptr;
-				while (*ptr != ' ' && *ptr != '\t' && *ptr != '\0')
-					ptr++;
-				*ptr = '\0';
-			}
-		}
-		pm = &menuitem[sysconf_menu++];
-		pm->line = sysconf_eval(arg[0]);
-		pm->col = sysconf_eval(arg[1]);
-		if (*cmd == '@')
-		{
-			pm->level = sysconf_eval(arg[2]);
-			pm->name = sysconf_addstr(arg[3]);
-			pm->desc = sysconf_addstr(arg[4]);
-			pm->fptr = sysconf_addstr(cmd + 1);
-			pm->arg = pm->name;
-		}
-		else if (*cmd == '!')
-		{
-			pm->level = sysconf_eval(arg[2]);
-			pm->name = sysconf_addstr(arg[3]);
-			pm->desc = sysconf_addstr(arg[4]);
-			pm->fptr = sysconf_addstr("domenu");
-			pm->arg = sysconf_addstr(cmd + 1);
-		}
-		else
-		{
-			pm->level = -2;
-			pm->name = sysconf_addstr(cmd);
-			pm->desc = sysconf_addstr(arg[2]);
-			pm->fptr = (void *) sysconf_buf;
-			pm->arg = sysconf_buf;
-		}
-	}
-	pm = &menuitem[sysconf_menu++];
-	pm->name = pm->desc = pm->arg = sysconf_buf;
-	pm->fptr = (void *) sysconf_buf;
-	pm->level = -1;
-}
-
-void sysconf_addblock(FILE* fp, char* key)
-{
-	char    buf[256];
-	int     num;
-	if (sysconf_key < SC_KEYSIZE)
-	{
-		num = sysconf_key++;
-		sysvar[num].key = sysconf_addstr(key);
-		sysvar[num].str = sysconf_buf + sysconf_len;
-		sysvar[num].val = -1;
-		while (fgets(buf, sizeof(buf), fp) != NULL && buf[0] != '%')
-		{
-			encodestr(buf);
-			strcpy(sysconf_buf + sysconf_len, buf);
-			sysconf_len += strlen(buf);
-		}
-		sysconf_len++;
-	}
-	else
-	{
-		while (fgets(buf, sizeof(buf), fp) != NULL && buf[0] != '%')
-		{}
-	}
-}
-
-void parse_sysconf(char* fname)
-{
-	FILE   *fp;
-	char    buf[256];
-	char    tmp[256], *ptr;
-	char   *key, *str;
-	int     val;
-	if ((fp = fopen(fname, "r")) == NULL)
-	{
-		return;
-	}
-	sysconf_addstr("(null ptr)");
-	while (fgets(buf, sizeof(buf), fp) != NULL)
-	{
-		ptr = buf;
-		while (*ptr == ' ' || *ptr == '\t')
-			ptr++;
-
-		if (*ptr == '%')
-		{
-			strtok(ptr, " \t\n");
-			if (strcmp(ptr, "%menu") == 0)
-			{
-				str = strtok(NULL, " \t\n");
-				if (str != NULL)
-					sysconf_addmenu(fp, str);
-			}
-			else
-			{
-				sysconf_addblock(fp, ptr + 1);
-			}
-		}
-		else if (*ptr == '#')
-		{
-			key = strtok(ptr, " \t\"\n");
-			str = strtok(NULL, " \t\"\n");
-			if (key != NULL && str != NULL &&
-			        strcmp(key, "#include") == 0)
-			{
-				parse_sysconf(str);
-			}
-		}
-		else if (*ptr != '\n')
-		{
-			key = strtok(ptr, "=#\n");
-			str = strtok(NULL, "#\n");
-			if (key != NULL & str != NULL)
-			{
-				strtok(key, " \t");
-				while (*str == ' ' || *str == '\t')
-					str++;
-				if (*str == '"')
-				{
-					str++;
-					strtok(str, "\"");
-					val = atoi(str);
-					sysconf_addkey(key, str, val);
-				}
-				else
-				{
-					val = 0;
-					strcpy(tmp, str);
-					ptr = strtok(tmp, ", \t");
-					while (ptr != NULL)
-					{
-						val |= sysconf_eval(ptr);
-						ptr = strtok(NULL, ", \t");
-					}
-					sysconf_addkey(key, NULL, val);
-				}
-			}
-			else
-			{
-				report(ptr);
-			}
-		}
-	}
-	fclose(fp);
-}
-
-void build_sysconf(char* configfile, char* imgfile)
-{
-	struct smenuitem *old_menuitem;
-	struct sdefine *old_sysvar;
-	char   *old_buf;
-	int     old_menu, old_key, old_len;
-	struct sysheader
-	{
-		char   *buf;
-		int     menu, key, len;
-	}
-	shead;
-	int     fh;
-	old_menuitem = menuitem;
-	old_menu = sysconf_menu;
-	old_sysvar = sysvar;
-	old_key = sysconf_key;
-	old_buf = sysconf_buf;
-	old_len = sysconf_len;
-	menuitem = (void *) malloc(SC_CMDSIZE * sizeof(struct smenuitem));
-	sysvar = (void *) malloc(SC_KEYSIZE * sizeof(struct sdefine));
-	sysconf_buf = (void *) malloc(SC_BUFSIZE);
-	sysconf_menu = 0;
-	sysconf_key = 0;
-	sysconf_len = 0;
-	parse_sysconf(configfile);
-	if ((fh = open(imgfile, O_WRONLY | O_CREAT, 0644)) > 0)
-	{
-		ftruncate(fh, 0);
-		shead.buf = sysconf_buf;
-		shead.menu = sysconf_menu;
-		shead.key = sysconf_key;
-		shead.len = sysconf_len;
-		write(fh, &shead, sizeof(shead));
-		write(fh, menuitem, sysconf_menu * sizeof(struct smenuitem));
-		write(fh, sysvar, sysconf_key * sizeof(struct sdefine));
-		write(fh, sysconf_buf, sysconf_len);
-		close(fh);
-	}
-	free(menuitem);
-	free(sysvar);
-	free(sysconf_buf);
-	menuitem = old_menuitem;
-	sysconf_menu = old_menu;
-	sysvar = old_sysvar;
-	sysconf_key = old_key;
-	sysconf_buf = old_buf;
-	sysconf_len = old_len;
-}
-
-void load_sysconf_image(char* imgfile)
-{
-	struct sysheader
-	{
-		char   *buf;
-		int     menu, key, len;
-	}
-	shead;
-	struct stat st;
-	char   *ptr, *func;
-	int     fh, n, diff, x;
-	if ((fh = open(imgfile, O_RDONLY)) > 0)
-	{
-		fstat(fh, &st);
-		ptr = malloc(st.st_size);
-		read(fh, &shead, sizeof(shead));
-		read(fh, ptr, st.st_size);
-		close(fh);
-
-		menuitem = (void *) ptr;
-		ptr += shead.menu * sizeof(struct smenuitem);
-		sysvar = (void *) ptr;
-		ptr += shead.key * sizeof(struct sdefine);
-		sysconf_buf = (void *) ptr;
-		ptr += shead.len;
-		sysconf_menu = shead.menu;
-		sysconf_key = shead.key;
-		sysconf_len = shead.len;
-		/*
-		        sprintf( genbuf, "buf = %d, %d, %d", menuitem, sysvar, sysconf_buf );
-		        report( genbuf );
-		        sprintf( genbuf, "%d, %d, %d, %d, %s", shead.buf, shead.len,
-		                shead.menu, shead.key, sysconf_buf );
-		        report( genbuf );
-		*/
-		diff = sysconf_buf - shead.buf;
-		for (n = 0; n < sysconf_menu; n++)
-		{
-			menuitem[n].name += diff;
-			menuitem[n].desc += diff;
-			menuitem[n].arg += diff;
-			func = (char *) menuitem[n].fptr;
-			menuitem[n].fptr = sysconf_funcptr(func + diff, &x);
-		}
-		for (n = 0; n < sysconf_key; n++)
-		{
-			sysvar[n].key += diff;
-			sysvar[n].str += diff;
-		}
-	}
-}
-
-void load_sysconf()
-{
-	if (!dashf("sysconf.img"))
-	{
-		report("build sysconf.img");
-		build_sysconf("etc/sysconf.ini", "sysconf.img");
-	}
-	load_sysconf_image("sysconf.img");
+	init_menu(0);
 }
 
 int domenu_screen(struct smenuitem* pm)
@@ -840,7 +482,7 @@ int domenu_screen(struct smenuitem* pm)
 				if ((str = sysconf_str(pm->desc)) != NULL)
 				{
 					move(pm->line, pm->col);
-					decodestr(str);
+					while (*str) outc((unsigned char)*str++);
 				}
 			}
 			break;
@@ -882,12 +524,12 @@ int domenu(char* menu_name)
 	struct smenuitem *pm;
 	int     size, now;
 	int     cmd, i;
-	if (sysconf_menu <= 0)
-	{
+	int index = menu_index(&config, menu_name);
+	if (index < 0)
 		return -1;
-	}
-	pm = &menuitem[sysconf_eval(menu_name)];
+	pm = menuitem + index;
 	size = domenu_screen(pm);
+	if (size <= 0) return -1;
 	now = 0;
 	if (strcmp(menu_name, "TOPMENU") == 0 && chkmail())
 	{
@@ -901,7 +543,7 @@ int domenu(char* menu_name)
 	while (1)
 	{
 		//printacbar();
-		while (pm[now].level < 0 || !HAS_PERM(pm[now].level))
+		while (now < 0 || now >= size || pm[now].level < 0 || !HAS_PERM(pm[now].level))
 		{
 			now++;
 			if (now >= size)
@@ -997,7 +639,7 @@ int domenu(char* menu_name)
 			break;
 		case KEY_UP:
 			now--;
-			while (pm[now].level < 0 || !HAS_PERM(pm[now].level))
+			while (now < 0 || now >= size || pm[now].level < 0 || !HAS_PERM(pm[now].level))
 			{
 				if (now > 0)
 					now--;
@@ -1011,7 +653,7 @@ int domenu(char* menu_name)
 			break;
 		case KEY_PGDN:
 			now = size - 1;
-			while (pm[now].level < 0 || !HAS_PERM(pm[now].level))
+			while (now < 0 || now >= size || pm[now].level < 0 || !HAS_PERM(pm[now].level))
 				now--;
 			break;
 			// Modified by Flier - 2000.5.12 - End
@@ -1030,13 +672,11 @@ int domenu(char* menu_name)
 			{
 				break;
 			}
-			free(menuitem);
-			report("rebuild sysconf.img");
-			build_sysconf("etc/sysconf.ini", "sysconf.img");
-			report("reload sysconf.img");
-			load_sysconf_image("sysconf.img");
-			pm = &menuitem[sysconf_eval(menu_name)];
-			ActiveBoard_Init();
+			init_menu(1);
+			index = menu_index(&config, menu_name);
+			if (index < 0)
+				return -1;
+			pm = menuitem + index;
 			size = domenu_screen(pm);
 			modify_user_mode(MMENU);
 			R_monitor();

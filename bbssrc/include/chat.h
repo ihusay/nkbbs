@@ -23,7 +23,7 @@
 $Id: chat.h,v 1.4 2010-07-05 04:58:43 madoldman Exp $
 */
 
-#define MY_BBS_NAME   "南开人社区"
+#define MY_BBS_NAME   "我爱南开站"
 #define MY_BBS_DOMAIN "all.inankai.net"
 
 /* chat.h - port numbers for the chat rooms -- changing them is wise. */

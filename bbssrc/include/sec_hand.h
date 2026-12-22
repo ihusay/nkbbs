@@ -24,7 +24,7 @@
 #define PROP_IS_CANCEL  (PROP_G_CANCEL | PROP_I_CANCEL)
 typedef struct SLOT  // if is group, only prop/reply/title/fn
 {                    // will be used
-	time_t chrono;     // time stamp
+	disk_time_t chrono;     // time stamp
 	int prop;          // propety of this slot
 	int reply;         // number of replied mail of this item
 	char title[30];

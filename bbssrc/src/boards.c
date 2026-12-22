@@ -113,7 +113,7 @@ int insec(int n,char *board)
 
     sprintf(buf, "EGROUP%c", c);
     p=sysconf_str(buf);
-    struct shortfile *bp=getbcache(board);
+    struct shortfile *bp=board_or_empty(board);
     if(strchr(p,bp->title[0])) 
         return 0;
     else
@@ -190,7 +190,7 @@ int  brdinfile(char *bname)
 	{
 		while(1)
 		{
-			if(fscanf(fp, "%s %s \n", buf,buf2) != EOF)
+			if(fscanf(fp, "%79s %79s \n", buf,buf2) != EOF)
 			{
 				if ( !strcmp(bname, buf))
 					return i+1;
@@ -258,7 +258,7 @@ void loadbrdfromfile(char *s)
         GoodBrd.num = 0;
         if((fp = fopen(s,"r"))){
           for ( i = 0; i< GOOD_BRC_NUM ; i++)
-                  if(fscanf(fp, "%s\n", GoodBrd.ID[i]) != EOF){
+                  if(fscanf(fp, "%19s\n", GoodBrd.ID[i]) != EOF){
                           if( getbnum(GoodBrd.ID[i]) )
                                   GoodBrd.num ++;
                           else
@@ -1094,7 +1094,7 @@ start:
                                         goto start;
                                 }
 				brc_initial(ptr->name);
-				memcpy(currBM, ptr->BM, BM_LEN - 1);
+				strncpy(currBM, ptr->BM, BM_LEN - 1);
 				if (DEFINE(DEF_FIRSTNEW))
 				{
 					setbdir(buf, currboard);
@@ -1128,7 +1128,7 @@ start:
 		modify_user_mode(newflag ? READNEW : READBRD);
 		if (ch >= '0' && ch <= '9')
 		{
-			number = number * 10 + (ch - '0');
+			number = number < 10000000 ? number * 10 + (ch - '0') : number;
 			ch = '\0';
 		}
 		else

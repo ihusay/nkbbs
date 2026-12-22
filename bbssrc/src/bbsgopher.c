@@ -268,7 +268,7 @@ int deal_gopherkey(char ch, int allnum, int pagenum)
 					move(2, 0);
 					Postfile(fname, bname, tmpitem->title + 1, 2);
 					sprintf(fpath, "[1mÒÑ¾­°ïÄã×ªÌùµ½ %s °åÁË...[m", bname);
-					prints(fpath);
+					prints("%s", fpath);
 					refresh();
 					sleep(1);
 				}

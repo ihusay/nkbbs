@@ -71,7 +71,7 @@ int fill_shmfile(int mode, char* fname, char* shmkey)
 		break;
 	case 4:
 	case 5:
-		endlineshm = (void *) attach_shm(shmkey, 5060, sizeof(struct FILESHM) * maxnum);//bluetent
+		endlineshm = tmp;//bluetent
 		break;
 
 	}
@@ -86,8 +86,7 @@ int fill_shmfile(int mode, char* fname, char* shmkey)
 	}
 	while ((fgets(buf, FILE_BUFSIZE, fffd) != NULL) && nowfn < maxnum)
 	{
-		if (lines > FILE_MAXLINE)
-			continue;
+
 		if(mode==5 && buf[0]=='#')
 			continue;
 		if (strstr(buf, "@logout@") || strstr(buf, "@login@"))
@@ -98,14 +97,19 @@ int fill_shmfile(int mode, char* fname, char* shmkey)
 			lines = 0;
 			continue;
 		}
+		if (lines >= FILE_MAXLINE)
+			continue;
 		ptr = tmp[nowfn].line[lines];
 		memcpy(ptr, buf, sizeof(buf));
 		lines++;
 	}
 	fclose(fffd);
-	tmp[nowfn].fileline = lines;
-	tmp[nowfn].update = now;
-	nowfn++;
+	if (nowfn < maxnum)
+	{
+		tmp[nowfn].fileline = lines;
+		tmp[nowfn].update = now;
+		nowfn++;
+	}
 	tmp[0].max = nowfn;
 	return 1;
 }
@@ -161,7 +165,7 @@ void show_shmfile(struct FILESHM* fh)
 	}
 }
 
-int show_statshm(FILE* fh, int mode)
+int show_statshm(char* fh, int mode)
 {
 	int     i;
 	char    buf[FILE_BUFSIZE];
@@ -176,11 +180,13 @@ int show_statshm(FILE* fh, int mode)
 				if (statshm[mode].line[i] == NULL)
 					break;
 				strcpy(buf, statshm[mode].line[i]);
-				prints(buf);
+				prints("%s", buf);
 			}
 		}
-		if (mode == 1 )
-			shmdt(statshm);
+		if (mode == 1) {
+			detach_shm(statshm);
+			statshm = NULL;
+		}
 		return 1;
 	}
 	return 0;
@@ -192,7 +198,7 @@ void show_goodbyeshm()
 	logouts = goodbyeshm[0].max;
 	clear();
 	show_shmfile(&goodbyeshm[(currentuser.numlogins % ((logouts <= 1) ? 1 : logouts))]);
-	shmdt(goodbyeshm);
+	detach_shm(goodbyeshm);
 }
 
 void show_welcomeshm()
@@ -203,7 +209,7 @@ void show_welcomeshm()
 	show_shmfile(&welcomeshm[(currentuser.numlogins % ((welcomes <= 1) ? 1 : welcomes))]);
 	if (DEFINE(DEF_TOP10))
 		pressanykey();
-	shmdt(welcomeshm);
+	detach_shm(welcomeshm);
 }
 
 
@@ -212,7 +218,7 @@ void show_issue()
 	int     issues = issueshm[0].max;
 	show_shmfile(&issueshm[(issues <= 1) ? 0 :
 	                       ((time(0) / 86400) % (issues))]);
-	shmdt(issueshm);
+	detach_shm(issueshm);
 }
 //add by bluetent 2003.1.2
 int show_endline()

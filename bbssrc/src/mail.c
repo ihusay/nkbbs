@@ -61,7 +61,7 @@ int	y_lockscreen();
 int	Mail_func ();
 
 extern int numofsig;
-extern char quote_file[], quote_user[];
+extern char quote_file[120], quote_user[120];
 char    currmaildir[STRLEN];
 int gsendnum;//loveni
 #define maxrecp 300
@@ -954,10 +954,10 @@ char   * maildoent(int num, struct fileheader *ent)
 	if (!strcmp(ReadPost, ent->title) || !strcmp(ReplyPost, ent->title))
 		same = YEA;
 	strncpy(b2, ent->owner, STRLEN);
-	if ((b2[strlen(b2) - 1] == '<') && strchr(b2, '>'))
+	if (b2[0] && (b2[strlen(b2) - 1] == '<') && strchr(b2, '>'))
 	{
 		t = strtok(b2, "<>");
-		if (invalidaddr(t))
+		if (t != NULL && invalidaddr(t))
 			t = strtok(NULL, "<>");
 		if (t != NULL)
 			strcpy(b2, t);
@@ -1223,10 +1223,10 @@ int mail_reply(int ent, struct fileheader* fileinfo, char* direct)
 	}
 	clear();
 	strncpy(uid, fileinfo->owner, STRLEN);
-	if ((uid[strlen(uid) - 1] == '>') && strchr(uid, '<'))
+	if (uid[0] && (uid[strlen(uid) - 1] == '>') && strchr(uid, '<'))
 	{
 		t = strtok(uid, "<>");
-		if (invalidaddr(t))
+		if (t != NULL && invalidaddr(t))
 			t = strtok(NULL, "<>");
 		if (t != NULL)
 			strcpy(uid, t);
@@ -2001,6 +2001,10 @@ int bbs_sendmail(char* fname, char* title, char* receiver, int filter)
 #endif
 {
 	FILE   *fin, *fout;
+#ifdef NKBBS_LOCAL
+	/* A local site holds real addresses. It never sends Internet mail. */
+	return -1;
+#endif
 	sprintf(genbuf, "%s -f %s@%s %s", SENDMAIL,
 	        currentuser.userid, BBSHOST, receiver);
 	fout = popen(genbuf, "w");
@@ -2013,7 +2017,7 @@ int bbs_sendmail(char* fname, char* title, char* receiver, int filter)
 		}
 		if( fout )
 		{
-			fclose(fout);
+			pclose(fout);
 		}
 		return -1;
 	}
@@ -2607,8 +2611,9 @@ int doforward(char *direct,struct shortfile *fh,int mode)
 	        || strstr(receiver, "@localhost"))
 	{
 		char   *pos;
-		pos = strchr(address, '.');
-		*pos = '\0';
+		pos = strpbrk(address, ".@");
+		if (pos != NULL)
+			*pos = '\0';
 	}
 	if( strpbrk(address,"@."))
 		internet_mail = YEA;
@@ -2750,7 +2755,7 @@ int deny_m_user( char * user)
 
 int edit_deny_user()
 {
-	char denyfile[70];
+	char denyfile[STRLEN];
 	modify_user_mode(USERDEF);
 	sethomefile(denyfile, currentuser.userid, "deny_user");
 	ListFileEdit(denyfile,"编辑『拒收邮件』名单");
@@ -2960,13 +2965,14 @@ int get_mail_back()
 
 	int  total=0;
 	struct fileheader x;
+	char *ptr;
 	int first=0;
 	int i=0;
 	while(fread(&x, sizeof(x), 1, fp)>0){
 		i++;
 		if(!(x.accessed[0] & FILE_READ))
     			//if(strstr(x.owner,currentuser.userid)){ 
-			if(strcmp(currentuser.userid,strtok(x.owner," ")) == 0){
+			if((ptr = strtok(x.owner," ")) != NULL && strcmp(currentuser.userid,ptr) == 0){
 		    		if(total==0) first=i;
 		    	        total++;
 			}

@@ -143,7 +143,7 @@ char   *argv[];
 			continue;
 		if (aman.birthmonth == tmnow->tm_mon + 1 &&	aman.birthday == tmnow->tm_mday) {
 			printf( "%s\n", aman.userid);
-			mail_file("/home/bbs/etc/birthday",aman.userid,"南开人社区恭祝您生日快乐");
+			mail_file("/home/bbs/etc/birthday",aman.userid,"我爱南开站恭祝您生日快乐");
 			j++;
 		}
 	}

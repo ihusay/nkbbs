@@ -45,7 +45,7 @@ int cmpvuid(char* userid, struct ballot* uv)
 	return !strcmp(userid, uv->uid);
 }
 
-int setvoteflag(int bname, int flag)
+int setvoteflag(char *bname, int flag)
 {
 	int     pos;
 	struct boardheader fh;
@@ -79,7 +79,7 @@ void makevdir(char* bname)
 
 void setvfile(char* buf, char* bname, char* filename)
 {
-	sprintf(buf, "vote/%s/%s", bname, filename);
+	nk_sprintf(buf, STRLEN, "vote/%s/%s", bname, filename);
 }
 
 void setcontrolfile()
@@ -806,7 +806,7 @@ int showvoteitems(unsigned int pbits, int i, int flag)
 	sprintf(buf, "%c.%2.2s%-36.36s", 'A' + i,
 	        ((pbits >> i) & 1 ? "√" : "  "), currvote.items[i]);
 	move(i + 6 - ((i > 15) ? 16 : 0), 0 + ((i > 15) ? 40 : 0));
-	prints(buf);
+	prints("%s", buf);
 	refresh();
 	return YEA;
 }
@@ -925,8 +925,8 @@ int user_vote(int num)
 	{
 		if(  currentuser.numlogins < currvote.x_logins
 		        ||currentuser.numposts < currvote.x_posts
-		        ||currentuser.stay < currvote.x_stay * 3600
-		        ||currentuser.firstlogin>currvote.opendate-currvote.x_live*86400)
+		        ||currentuser.stay < (time_t)currvote.x_stay * 3600
+		        ||currentuser.firstlogin>currvote.opendate-(time_t)currvote.x_live*86400)
 			prints("对不起，您目前尚不够资格在本票箱投票\n");
 		else
 			result = YEA;
@@ -1097,7 +1097,7 @@ void vote_title()
 #define maxrecp 300
 int ListFileEdit(char *fname, char *msg)
 {
-	char listfile[STRLEN], uident[13], ans[3];
+	char listfile[STRLEN], uident[STRLEN], ans[3];
 	int     cnt, i, n, fmode = NA;
 
 	if(fname == NULL)

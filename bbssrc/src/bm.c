@@ -331,7 +331,7 @@ int BM_ontop (int ent, struct fileheader* fileinfo, char* direct)
 	move (t_lines -1, 0);
 	clrtoeol ();
 	sprintf (genbuf, "文章置底：●%s", fileinfo->title);
-	prints (genbuf);
+	prints("%s", genbuf);
 	egetch ();
 	return FULLUPDATE;
 }
@@ -492,7 +492,7 @@ int deny_user()
 					        "\t因封禁时间已过，现恢复您在 [%s] 板的『%s』权利。\n\n",
 					        uident, currboard,info_type==1?"发表文章":"进入本板");
 					if(strcmp(buf, ""))
-						sprintf(msgbuf, "%s\t解封附言：[%s]\n", msgbuf, buf);
+						sprintf(msgbuf + strlen(msgbuf), "\t解封附言：[%s]\n", buf);
 					autoreport(repbuf,msgbuf,YEA,uident);
 				}
 			}
@@ -601,7 +601,7 @@ int Rangefunc(int ent, struct fileheader *fileinfo, char *direct)
 			saveline(t_lines - 1, 1);
 			return DONOTHING;
 		}
-		fscanf(fn,"%s",annpath);
+		fscanf(fn,"%511s",annpath);
 		fclose(fn);
 		if (!dashd(annpath))
 		{
@@ -1085,7 +1085,6 @@ int rmd_thesis (int ent, struct fileheader* fileinfo, char* direct)
 		move (5, 10);
 		prints ("打开文件失败,不能设置web推荐!");
 		pressreturn ();
-		fclose(fp);
 		return FULLUPDATE;
 	}
 	n = 0;
@@ -1157,9 +1156,9 @@ int rmd_thesis (int ent, struct fileheader* fileinfo, char* direct)
 		strcpy(r.cn, fileinfo->title);
 		strcpy(r.board, currboard);
 		r.sign=0;
-		time(&r.rmdtime);
+		r.rmdtime = time(NULL);
 		setbfile(filepath, currboard, fileinfo->filename);
-		fstat(filepath, &st);
+		stat(filepath, &st);
 		r.psttime = st.st_mtime;
 		append_record(thesispath, &r, sizeof(struct rmd));
 		move(t_lines - 1, 0 );

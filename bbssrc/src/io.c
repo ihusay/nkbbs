@@ -346,35 +346,7 @@ int num_in_buf()
 	return n;
 }
 
-#ifdef BBSD
-static int iac_count(char* current)
-{
-	switch (*(current + 1) & 0xff)
-	{
-	case DO:
-	case DONT:
-	case WILL:
-	case WONT:
-		return 3;
-	case SB:		/* loop forever looking for the SE */
-		{
-			register char *look = current + 2;
-			for (;;)
-			{
-				if ((*look++ & 0xff) == IAC)
-				{
-					if ((*look++ & 0xff) == SE)
-					{
-						return look - current;
-					}
-				}
-			}
-		}
-	default:
-		return 1;
-	}
-}
-#endif
+#include "telnet_input.h"
 
 #ifdef BBSD
 int igetch()
@@ -453,12 +425,9 @@ igetnext:
 				//longjmp(byebye, -1);
 				abort_bbs();/* 非正常断线的处理 */
 			}
-			//			icurrchar = (*data & 0xff) == IAC ? iac_count(data) : 0;
-			icurrchar=0;
-			while((data[icurrchar] & 0xff) == IAC)
-				icurrchar += iac_count(data+icurrchar);
-			//modified by yiyo 对FB IAC字符处理的改进
-			if (icurrchar >= ch)
+			icurrchar = 0;
+			ch = telnet_filter(&terminal, data, ch);
+			if (!ch)
 				goto igetnext;
 			ibufsize = ch;
 			i_mode = INPUT_ACTIVE;
@@ -695,6 +664,7 @@ int ask(char* prompt)
 
 extern int enabledbchar;
 
+#undef getdata	/* the macro in bounded.h clamps len for callers */
 int getdata(int line, int col, char* prompt,char* buf,
        int len, int echo, int clearlabel)
 {
@@ -707,7 +677,7 @@ int getdata(int line, int col, char* prompt,char* buf,
 	extern int kicked;
 	if (clearlabel == YEA)
 	{
-		memset(buf, 0, sizeof(buf));
+		memset(buf, 0, len);
 	}
 	move(line, col);
 	if (prompt)
@@ -716,7 +686,7 @@ int getdata(int line, int col, char* prompt,char* buf,
 	col += (prompt == NULL) ? 0 : strlen(prompt);
 	x = col;
 	clen = strlen(buf);
-	curr = (clen >= len) ? len - 1 : clen;
+	clen = curr = (clen >= len) ? len - 1 : clen;
 	buf[curr] = '\0';
 	prints("%s", buf);
 
@@ -834,9 +804,8 @@ int getdata(int line, int col, char* prompt,char* buf,
 			}
 			if(currDEC)
 				curr --;
-			strcpy(tmp, &buf[curr+patch]);
-			buf[--curr] = '\0';
-			(void) strcat(buf, tmp);
+			memmove(&buf[curr-1], &buf[curr+patch], strlen(&buf[curr+patch]) + 1);
+			curr--;
 			clen--;
 			if(patch)
 				clen --;
@@ -853,9 +822,7 @@ int getdata(int line, int col, char* prompt,char* buf,
 				curr = clen;
 				continue;
 			}
-			strcpy(tmp, &buf[curr + 1]);
-			buf[curr] = '\0';
-			(void) strcat(buf, tmp);
+			memmove(&buf[curr], &buf[curr + 1], strlen(&buf[curr + 1]) + 1);
 			clen--;
 			move(y, x);
 			prints("%s", buf);
@@ -911,10 +878,8 @@ int getdata(int line, int col, char* prompt,char* buf,
 		}
 		else
 		{
-			strncpy(tmp, &buf[curr], len);
+			memmove(&buf[curr + 1], &buf[curr], strlen(&buf[curr]) + 1);
 			buf[curr] = ch;
-			buf[curr + 1] = '\0';
-			strncat(buf, tmp, len - curr);
 		}
 		curr++;
 		clen++;

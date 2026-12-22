@@ -1,0 +1,6 @@
+/bbssrc/build/
+/bbssrc/run/
+/bbssrc/confdefs.h
+/bbssrc/config.cache
+/bbssrc/config.log
+__pycache__/

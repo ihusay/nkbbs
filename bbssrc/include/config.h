@@ -195,14 +195,26 @@ there're common usage "DES" and default for FreeBSD "MD5"
 Well, there's defined BBS related information that from configure
 so we don't need define this by passing make argument to the complier
 */
+#ifdef NKBBS_LOCAL
+/* The launcher enters the site directory before exec. */
+#define BBSHOME "."
+#define BBSUID getuid()
+#define BBSGID getgid()
+#else
 #define BBSUID   9999
 #define BBSGID   999
 #define BBSHOME "/home/bbs"
-#define BBSNAME "南开人社区"
+#endif
+#define BBSNAME "我爱南开站"
 #define BBSID   "iNanKai"
+#ifdef NKBBS_LOCAL
+#define BBSHOST "localhost"
+#define BBSIP "127.0.0.1"
+#else
 #define BBSHOST "all.inankai.net"
 #define BBSIP	"210.51.191.217"
 
+#endif
 #define BBSIP_DOT BBSIP"."
 
 /*

@@ -47,6 +47,10 @@
 #include <netdb.h>
 #include <netinet/in.h>
 #include <arpa/telnet.h>
+#include <arpa/inet.h>
+#ifdef NKBBS_LOCAL
+#include <sys/prctl.h>
+#endif
 
 #ifdef SYSV
 #include <sys/termios.h>
@@ -62,7 +66,7 @@
 #define HAVE_CHKLOAD
 #endif
 
-#define SOCKET_QLEN     4
+#define SOCKET_QLEN     128
 
 #define TH_LOW          100
 #define TH_HIGH         150
@@ -101,7 +105,7 @@ void loadhosts()
 	while(1)
 	{
 		bzero(tmphost, 80);
-		if(fscanf(fp, "%s %s %s %s", tmphost, tmp, tmp, tmpip)<0)
+		if(fscanf(fp, "%79s %79s %79s %79s", tmphost, tmp, tmp, tmpip) != 4)
 			break;
 		strncpy(h_str[h_total], tmphost, 28);
 		ip[h_total]=inet_addr(tmpip);
@@ -111,17 +115,17 @@ void loadhosts()
 	fclose(fp);
 }
 
-char* gethost(int x)
+static const char *gethost(struct in_addr addr)
 {
 	int i;
 	for(i=0; i<2000; i++)
 	{
 		if(ip[i]==0)
 			break;
-		if(ip[i]==x)
+		if(ip[i]==addr.s_addr)
 			return h_str[i];
 	}
-	return (char*) inet_ntoa(x);
+	return inet_ntoa(addr);
 }
 
 
@@ -130,23 +134,14 @@ char* gethost(int x)
 /* ----------------------------------------------------- */
 
 
-static void telnet_init()
+static void telnet_init(void)
 {
-	static char svr[] = {
-	                        IAC, WILL, TELOPT_ECHO,
-	                        IAC, WILL, TELOPT_SGA
-	                    };
-	struct timeval to;
-	int     rset = 1;
-	char    buf[256];
-
-	send(0, svr, 6, 0);
-	to.tv_sec = 6;
-	to.tv_usec = 1;
-	if(select(1, (fd_set *) & rset, NULL, NULL, &to)> 0)
-		recv(0, buf, sizeof(buf), 0);
+	static const unsigned char options[] = {
+		IAC, WILL, TELOPT_ECHO, IAC, WILL, TELOPT_SGA, IAC, DO, TELOPT_NAWS
+	};
+	if (safewrite(0, options, sizeof options) < 0)
+		_exit(1);
 }
-
 
 /* ----------------------------------------------- */
 /* 取得 remote user name 以判定身份                */
@@ -158,7 +153,7 @@ static void getremotename(struct sockaddr_in * from, char *rhost)
 {
 #ifdef DOMAIN_NAME
 	setjmp(byebye);
-	(void) strcpy(rhost, gethost(inet_addr(inet_ntoa(from->sin_addr))));
+	(void) strcpy(rhost, gethost(from->sin_addr));
 #else
 
 	setjmp(byebye);
@@ -284,7 +279,6 @@ int chkload(int limit)
 /* ----------------------------------------------------- */
 
 
-static int mainset;		/* read file descriptor set */
 static struct sockaddr_in xsin;
 
 static void reapchild()
@@ -374,7 +368,6 @@ static int bind_port(int port)
 		bbsd_log(genbuf);
 		exit(1);
 	}
-	FD_SET(sock, (fd_set *) & mainset);
 
 	sprintf(genbuf,"started on port %d\n", port);
 	bbsd_log(genbuf);
@@ -536,19 +529,43 @@ int main(int argc, char* argv[])
 	extern int errno;
 
 	register int msock, csock;	/* socket for Master and Child */
-	register int nfds;	/* number of sockets */
+	int foreground = argc > 1 && !strcmp(argv[1], "-f");
+#ifdef NKBBS_LOCAL
+	int pidfd;
+	pid_t server;
+#endif
 	register int overload;
 	register pid_t pid;
 	register time_t uptime;
-	int     readset;
-	int     value;
-	struct timeval tv;
+	socklen_t value;
 
 	/* --------------------------------------------------- */
 	/* setup standalone                                    */
 	/* --------------------------------------------------- */
 
-	start_daemon();
+#ifdef NKBBS_LOCAL
+	if (geteuid() == 0 || access(".nkbbs-local", F_OK) || access(PASSFILE, R_OK | W_OK))
+	{
+		fprintf(stderr, "Start bbsd as the site owner from its local data directory.\n");
+		return 1;
+	}
+	struct stat users;
+	if (stat(PASSFILE, &users) || users.st_size % sizeof(struct userec))
+	{
+		fprintf(stderr, "%s does not hold %zu-byte records. Refusing to write to it.\n",
+		        PASSFILE, sizeof(struct userec));
+		return 1;
+	}
+#endif
+	if (foreground)
+	{
+		argc--;
+		argv++;
+	}
+	else
+		start_daemon();
+
+	(void) signal(SIGPIPE, SIG_IGN);
 
 	(void) signal(SIGCHLD, reapchild);
 	(void) signal(SIGTERM, close_daemon);
@@ -559,41 +576,54 @@ int main(int argc, char* argv[])
 	/* --------------------------------------------------- */
 
 	xsin.sin_family = AF_INET;
-	if (argc > 1)
-		csock = atoi(argv[1]) ;
-	if (csock <= 0)
-		csock = 12345;
+#ifdef NKBBS_LOCAL
+	/* Loopback unless an address is given: bbsd -f PORT ADDRESS */
+	xsin.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+	if (argc > 2 && inet_pton(AF_INET, argv[2], &xsin.sin_addr) != 1)
+	{
+		fprintf(stderr, "Invalid listen address: %s\n", argv[2]);
+		return 1;
+	}
+#endif
+	csock = argc > 1 ? atoi(argv[1]) : 12345;
+	if (csock <= 0 || csock > 65535)
+		return 1;
 	msock = bind_port(csock);
 	if (msock < 0)
 		exit(1);
-	nfds = msock + 1;
 
 	/* --------------------------------------------------- */
 	/* Give up root privileges: no way back from here      */
 	/* --------------------------------------------------- */
 
-	(void) setgid((gid_t)BBSGID);
-	(void) setuid((uid_t)BBSUID);
-	(void) chdir(BBSHOME);
+	if (setgid((gid_t)BBSGID) < 0 || setuid((uid_t)BBSUID) < 0 ||
+	    chdir(BBSHOME) < 0)
+	{
+		perror("bbsd: cannot enter BBS home");
+		return 1;
+	}
+#ifdef NKBBS_LOCAL
+	umask(077);
+	pidfd = open(PID_FILE, O_RDWR | O_CREAT | O_CLOEXEC, 0600);
+	server = getpid();
+	if (pidfd < 0 || flock(pidfd, LOCK_EX | LOCK_NB) || local_cache_init() ||
+	    ftruncate(pidfd, 0) || dprintf(pidfd, "%d\n", server) < 0)
+	{
+		perror("bbsd: cannot initialize site");
+		return 1;
+	}
+#else
 	umask((mode_t)022);
-
 	unlink(PID_FILE);
 	sprintf(genbuf, "%d", getpid());
 	file_append(PID_FILE, genbuf);
+#endif
 
 	loadhosts();
 
 	/* --------------------------------------------------- */
 	/* main loop                                           */
 	/* --------------------------------------------------- */
-
-#if 0
-
-	resolve_utmp();
-#endif
-
-	tv.tv_sec = 60 * 30;
-	tv.tv_usec = 0;
 
 	overload = uptime = 0;
 
@@ -611,8 +641,6 @@ int main(int argc, char* argv[])
 #endif
 
 again:
-
-		readset = mainset;
 
 		value = sizeof xsin;
 		do
@@ -681,14 +709,18 @@ again:
 		if (!pid)
 		{
 
-#ifdef  HAVE_CHKLOAD
-			(void) close(fkmem);
+#ifdef NKBBS_LOCAL
+			close(pidfd);
+			signal(SIGHUP, SIG_DFL);
+			if (prctl(PR_SET_PDEATHSIG, SIGHUP) < 0 || getppid() != server)
+				_exit(1);
 #endif
-
-			while (--nfds >= 0)
-				(void) close(nfds);
-			(void) dup2(csock, 0);
-			(void) close(csock);
+			(void) close(msock);
+			if (csock != 0)
+			{
+				(void) dup2(csock, 0);
+				(void) close(csock);
+			}
 			(void) dup2(0, 1);
 
 			getremotename(&xsin, fromhost);
@@ -703,6 +735,7 @@ again:
 			telnet_init();
 			nice(3);	/* lower priority .. */
 			start_client();
+			_exit(0);
 		}
 		(void) close(csock);
 	}

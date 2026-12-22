@@ -36,7 +36,7 @@ int presskeyfor(char *msg,int x)
 	//saveline(x,0);
 	move(x, 0);
 	clrtoeol();
-	prints(msg);
+	prints("%s", msg);
 	egetch();
 	move(x, 0);
 	clrtoeol();
@@ -115,7 +115,7 @@ int msgmorebar(char *filename,int mode)
 int askyn(char str[STRLEN], int defa, int gobottom)
 {
 	int     x, y;
-	char    realstr[100];
+	char    realstr[256];
 	char    ans[3];
 	sprintf(realstr, "%s %s", str,
 	        (defa) ? "(YES/no)? [Y]" : "(yes/NO)? [N]");

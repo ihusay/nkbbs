@@ -41,7 +41,7 @@ $Id: talk.c,v 1.2 2009-04-17 00:56:22 madoldman Exp $
 extern char BoardName[];
 extern int iscolor;
 extern int numf, friendmode;
-extern char* cexp(int);
+extern char* bbs_experience(int);
 extern int computer_user_value(struct userec*);
 
 int     talkidletime = 0;
@@ -372,7 +372,7 @@ int t_query(char q_id[IDLEN + 2])
 	char    uident[STRLEN];
 	int     tuid, clr, hideip;
 	int     exp, perf,num;	/* Add by SmallPig */
-	char    permptr[10];		/* Add by share	*/
+	char    permptr[11];		/* Add by share	*/
 	struct	user_info uin,tmpuin;
 	char    qry_mail_dir[STRLEN];
 	char    planid[IDLEN + 2], buf[50];
@@ -504,7 +504,7 @@ begin_show:
 #ifdef ALLOWGAME
 	prints("ÒøĞĞ´æ¿î: [[1;32m%dÔª[m] Ä¿Ç°´û¿î: [[1;32m%dÔª[m]([1;33m%s[m) ¾­ÑéÖµ: [[1;32m%d[m]([1;33m%s[m)\n",
 	       lookupuser.money,lookupuser.bet,
-	       cmoney(lookupuser.money-lookupuser.bet),exp,cexp(exp));
+	       cmoney(lookupuser.money-lookupuser.bet),exp,bbs_experience(exp));
 	prints("ÎÄ ÕÂ Êı: [[1;32m%d[m]([1;33m%s[m) ½±ÕÂÊı: [[1;32m%d[m]([1;33m%s[m) ÉúÃüÁ¦: [[1;32m%d[m]\n",
 	       lookupuser.numposts,cnumposts(lookupuser.numposts),
 	       lookupuser.nummedals,cnummedals(lookupuser.nummedals),
@@ -512,7 +512,7 @@ begin_show:
 #else
 	prints("ÎÄ ÕÂ Êı: [[1;32m%d[m]([1;33m%s[m) ¾­ÑéÖµ: [[1;32m%d[m]([1;33m%s[m) ÉúÃüÁ¦: [[1;32m%d[m]\n",
 		   lookupuser.numposts,cnumposts(lookupuser.numposts),
-		   exp,cexp(exp),compute_user_value(&lookupuser));
+		   exp,bbs_experience(exp),compute_user_value(&lookupuser));
 	uleveltochar(&permptr,lookupuser.userlevel);
 
 #ifdef ALLOW_MEDALS
@@ -544,16 +544,17 @@ begin_show:
 			{
 				if (feof(bmfp))
 					break;
-				fscanf(bmfp,"%s\n",board);
+				if (fscanf(bmfp,"%19s\n",board) != 1)
+					break;
 				if(getbcache(board)==NULL)//modified by bluetent
 					continue;
 				if(!flag)
 				{
-					sprintf(bmlist,board);
+					strcpy(bmlist,board);
 					flag =1;
 				}
 				else
-					sprintf(bmlist,"%s¡¢%s",bmlist,board);
+					sprintf(bmlist + strlen(bmlist), "¡¢%s",board);
 			}
 			fclose(bmfp);
 		}
@@ -581,7 +582,7 @@ begin_show:
 		{
 			id1[0]=0;
 			name[0]=0;
-			if(fscanf(fp, "%s %s", id1, name)<=0)
+			if(fscanf(fp, "%79s %79s", id1, name)<=0)
 				break;
 			if(!strcmp(lookupuser.userid, id1))
 				prints("[[1;36m%s[m]", name);
@@ -695,7 +696,7 @@ begin_show:
 			{
 				sprintf(buf, "%s ÁĞÈë%sÃûµ¥", lookupuser.userid,desc);
 			}
-			prints(buf);
+			prints("%s", buf);
 			msgflag = YEA;
 			pressanykey();
 			break;
@@ -1085,7 +1086,7 @@ list:
 		char    c;
 #ifdef FIVEGAME
 
-		char answer[2]="";
+		char answer[4]="";
 #endif
 
 		char    buf[512];
@@ -1644,7 +1645,7 @@ int do_talk(int fd)
 	int     previous_mode;
 #ifdef TALK_LOG
 
-	char    mywords[80], itswords[80], talkbuf[80];
+	char    mywords[81], itswords[81], talkbuf[80];
 	int     mlen = 0, ilen = 0;
 	time_t  now;
 	mywords[0] = itswords[0] = '\0';
@@ -1929,7 +1930,7 @@ int do_list(char* modestr)
 		getdatestring(thetime,NA);
 		sprintf(genbuf,"[1;44;33m  Ä¿Ç°ÓĞ [32m%3d[33m %6sÉÏÏß, Ê±¼ä: [32m%22.22s [33m, Ä¿Ç°×´Ì¬£º[36m%10s   [m"
 		        ,count, friendmode ? "ºÃÅóÓÑ" : "Ê¹ÓÃÕß", datestring, friendmode ? "ÄãµÄºÃÅóÓÑ" : "ËùÓĞÊ¹ÓÃÕß");
-		prints(genbuf);
+		prints("%s", genbuf);
 	}
 	refresh();
 	return 0;
@@ -2279,7 +2280,7 @@ int override_edit(int ent, struct override* fh, char* direc)
 
 int override_add(int ent, struct override* fh, char* direct)
 {
-	char    uident[13];
+	char    uident[IDLEN + 2];
 	clear();
 	move(1, 0);
 	usercomplete("ÇëÊäÈëÒªÔö¼ÓµÄ´úºÅ: ", uident);
@@ -2591,7 +2592,7 @@ int wait_friend()
 	FILE   *fp;
 	int     tuid;
 	char    buf[STRLEN];
-	char    uid[13];
+	char    uid[IDLEN + 2];
 	modify_user_mode(WFRIEND);
 	clear();
 	move(1, 0);

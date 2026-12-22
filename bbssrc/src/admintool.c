@@ -44,7 +44,7 @@ int getbnames(char* userid, char* bname,int* find)
 		return 0;
 	for( oldbm =0 ; oldbm < 4;)
 	{
-		fscanf(bmfp,"%s\n",tmp);
+		fscanf(bmfp,"%19s\n",tmp);
 		if(!strcmp(bname,tmp))
 			*find = oldbm+1;
 		strcpy(bnames[oldbm++],tmp);
@@ -136,7 +136,7 @@ while (1) {
 	clrtobot ();
 	move (17, 0);
 	sprintf (genbuf, "授予奖章类型: \033[1;32m%s\033[m", medaltype [type]);
-	prints (genbuf);
+	prints("%s", genbuf);
 	getdata (18, 0, "授予多少枚勋章？", buf, 10, DOECHO, YEA);
 	if (buf [0] != 0) {
 		num = atoi (buf);
@@ -294,7 +294,7 @@ int m_ordainBM()
 	FILE	*bmfp;
 	char	bmfilename[STRLEN], bname[256];
 	char buf[5][STRLEN];
-	char	genbuftemp[STRLEN];
+	char	genbuftemp[1024];
 
 	modify_user_mode(ADMIN);
 	if (!check_systempasswd())
@@ -397,7 +397,7 @@ int m_ordainBM()
 		sprintf(secu, "板主任命, 给予 %s 的板主权限", lookupuser.userid);
 		securityreport(secu);
 		move(15,0);
-		prints(secu);
+		prints("%s", secu);
 	}
 	if ( fh.BM[0] == '\0' )
 		strcpy(genbuf,lookupuser.userid);
@@ -412,7 +412,12 @@ int m_ordainBM()
 
 	sethomefile(bmfilename,lookupuser.userid,".bmfile");
 
+	/* Some old accounts have no home directory. */
+	sethomepath(genbuf, lookupuser.userid);
+	mkdir(genbuf, 0700);
 	bmfp = fopen(bmfilename,"w+");
+	if (bmfp == NULL)
+		return -1;
 	for (i = 0 ; i < oldbm+1; i++)
 		fprintf(bmfp,"%s\n",bnames[i]);
 	fclose(bmfp);
@@ -441,7 +446,7 @@ int m_ordainBM()
 			lookupuser.userid,bname,bm?"板主":"板副",lookupuser.userid);
 	/* end */
 	move(18,0);
-	prints(bmfilename);
+	prints("%s", bmfilename);
 	for(i=0; i< 5 ; i++)
 	{
 		if(buf[i][0] == '\0')
@@ -474,7 +479,7 @@ int m_ordainBM()
 	pressanykey();
 	char bmfaqtitle[STRLEN];
 	sprintf(bmfaqtitle,"板务守则以及板务操作手册");
-	mail_file("/home/bbs/etc/forbm",lookupuser.userid,bmfaqtitle);
+	mail_file(BBSHOME"/etc/forbm",lookupuser.userid,bmfaqtitle);
 #ifdef ORDAINBM_POST_BOARDNAME
 
 	strcpy(currboard,ORDAINBM_POST_BOARDNAME);
@@ -493,7 +498,7 @@ int m_ordainZM()
 	FILE	*bmfp;
 	char	bmfilename[STRLEN], bname[256];
 	char buf[5][STRLEN];
-	char	genbuftemp[STRLEN];
+	char	genbuftemp[1024];
 	modify_user_mode(ADMIN);
 	if (!check_systempasswd())
 		return;
@@ -578,7 +583,7 @@ int m_ordainZM()
 		sprintf(secu, "子分区区长任命, 给予 %s 的相应权限", lookupuser.userid);
 		securityreport(secu);
 		move(15,0);
-		prints(secu);
+		prints("%s", secu);
 	}
 	if ( fh.BM[0] == '\0' )
 		strcpy(genbuf,lookupuser.userid);
@@ -593,7 +598,12 @@ int m_ordainZM()
 
 	sethomefile(bmfilename,lookupuser.userid,".bmfile");
 
+	/* Some old accounts have no home directory. */
+	sethomepath(genbuf, lookupuser.userid);
+	mkdir(genbuf, 0700);
 	bmfp = fopen(bmfilename,"w+");
+	if (bmfp == NULL)
+		return -1;
 	for (i = 0 ; i < oldbm+1; i++)
 		fprintf(bmfp,"%s\n",bnames[i]);
 	fclose(bmfp);
@@ -607,7 +617,7 @@ int m_ordainZM()
                        lookupuser.userid,bname,lookupuser.userid);
 
 	move(18,0);
-	prints(bmfilename);
+	prints("%s", bmfilename);
 	for(i=0; i< 5 ; i++)
 	{
 		if(buf[i][0] == '\0')
@@ -640,7 +650,7 @@ int m_ordainZM()
 	pressanykey();
 	char bmfaqtitle[STRLEN];
 	sprintf(bmfaqtitle,"板务守则以及板务操作手册");
-	mail_file("/home/bbs/etc/forbm",lookupuser.userid,bmfaqtitle);
+	mail_file(BBSHOME"/etc/forbm",lookupuser.userid,bmfaqtitle);
 #ifdef ORDAINBM_POST_BOARDNAME
 
 	strcpy(currboard,ORDAINBM_POST_BOARDNAME);
@@ -779,7 +789,7 @@ int m_retireBM()
 	FILE    *bmfp;
 	char    bmfilename[STRLEN], buf[5][STRLEN];
 	char    bname[STRLEN], usernames[4][STRLEN];
-	char	genbuftemp[STRLEN];
+	char	genbuftemp[1024];
 	modify_user_mode(ADMIN);
 	if (!check_systempasswd())
 		return;
@@ -862,7 +872,7 @@ int m_retireBM()
 	{
 		sprintf(genbuf,"%s",usernames[0]);
 		for(i=1;i<bmnum-1;i++)
-			sprintf(genbuf,"%s %s",genbuf,usernames[i]);
+			sprintf(genbuf + strlen(genbuf), " %s",usernames[i]);
 	}
 	else
 		genbuf[0] = '\0';
@@ -879,11 +889,16 @@ int m_retireBM()
 	securityreport(genbuf);
 	strcpy(genbuf,genbuftemp);
 	move(8,0);
-	prints(genbuf);
+	prints("%s", genbuf);
 	sethomefile(bmfilename,lookupuser.userid,".bmfile");
 	if ( oldbm -1 )
 	{
+		/* Some old accounts have no home directory. */
+		sethomepath(genbuf, lookupuser.userid);
+		mkdir(genbuf, 0700);
 		bmfp = fopen(bmfilename,"w+");
+		if (bmfp == NULL)
+			return -1;
 		for (i = 0 ; i < oldbm-1; i++)
 			fprintf(bmfp,"%s\n",bnames[i]);
 		fclose(bmfp);
@@ -901,7 +916,7 @@ int m_retireBM()
 			sprintf(secu,"板主卸职, 取消 %s 的板主权限", lookupuser.userid);
 			securityreport(secu);
 			move( 9,0);
-			prints(secu);
+			prints("%s", secu);
 		}
 	}
 	prints("\n\n");
@@ -985,7 +1000,7 @@ int m_retireZM()
 	FILE    *bmfp;
 	char    bmfilename[STRLEN], buf[5][STRLEN];
 	char    bname[STRLEN], usernames[4][STRLEN];
-	char	genbuftemp[STRLEN];
+	char	genbuftemp[1024];
 	modify_user_mode(ADMIN);
 	if (!check_systempasswd())
 		return;
@@ -1065,7 +1080,7 @@ int m_retireZM()
 	{
 		sprintf(genbuf,"%s",usernames[0]);
 		for(i=1;i<bmnum-1;i++)
-			sprintf(genbuf,"%s %s",genbuf,usernames[i]);
+			sprintf(genbuf + strlen(genbuf), " %s",usernames[i]);
 	}
 	else
 		genbuf[0] = '\0';
@@ -1082,11 +1097,16 @@ int m_retireZM()
 	securityreport(genbuf);
 	strcpy(genbuf,genbuftemp);
 	move(8,0);
-	prints(genbuf);
+	prints("%s", genbuf);
 	sethomefile(bmfilename,lookupuser.userid,".bmfile");
 	if ( oldbm -1 )
 	{
+		/* Some old accounts have no home directory. */
+		sethomepath(genbuf, lookupuser.userid);
+		mkdir(genbuf, 0700);
 		bmfp = fopen(bmfilename,"w+");
+		if (bmfp == NULL)
+			return -1;
 		for (i = 0 ; i < oldbm-1; i++)
 			fprintf(bmfp,"%s\n",bnames[i]);
 		fclose(bmfp);
@@ -1104,7 +1124,7 @@ int m_retireZM()
 			sprintf(secu,"板主卸职, 取消 %s 的子分区区长权限", lookupuser.userid);
 			securityreport(secu);
 			move( 9,0);
-			prints(secu);
+			prints("%s", secu);
 		}
 	}
 	prints("\n\n");
@@ -3606,7 +3626,7 @@ int renewtopten()
 	clear();
 	if( askyn("你确定立即刷新十大?",NA,NA)== YEA )
 	{
-		system("/home/bbs/bin/poststat /home/bbs");
+		system(BBSHOME"/bin/poststat "BBSHOME);
 		prints("十大已经刷新!");
 	}
 	pressanykey();
@@ -3689,7 +3709,7 @@ int find_auth_mail()
 	char email[80];
 	char ip[80];
 	char userid[80];
-	int len=180;
+	size_t len=180;
 	char fname[80];
 	char genbuf[80];
 	char *fileinfo=NULL;
@@ -3713,7 +3733,7 @@ int find_auth_mail()
 	strtolower(username,username);
 	for (i='A';i<='Z'&&(find==0);i++)
 	{
-		sprintf(fname,"/home/bbs/mail/%c/email.auth",i);
+		sprintf(fname,BBSHOME"/mail/%c/email.auth",i);
 		if(dashf(fname))
 		{	
 			fp=fopen(fname,"r");
@@ -3729,11 +3749,11 @@ int find_auth_mail()
 					move(2,0);
 					clrtobot ();
 					sprintf(genbuf,"用户id:%s\n",userid);
-					prints(genbuf);
+					prints("%s", genbuf);
 					sprintf(genbuf,"用户认证Email:%s\n",email);
-					prints(genbuf);
+					prints("%s", genbuf);
 					sprintf(genbuf,"用户认证ip:%s\n",ip);
-					prints(genbuf);
+					prints("%s", genbuf);
 				}
 			}
 		}
@@ -3756,7 +3776,7 @@ int find_mail_user()
 	char address[80];
 	char userid[80];
 	char email[80];
-	int len=180;
+	size_t len=180;
 	char fname[80];
 	char genbuf[80];
 	char ip[40];
@@ -3777,7 +3797,7 @@ int find_mail_user()
 		pressanykey();
 		return -1;
 	}
-	sprintf(fname,"/home/bbs/mail/%c/email.auth",toupper(address[0]));
+	sprintf(fname,BBSHOME"/mail/%c/email.auth",toupper(address[0]));
 	strtolower(address,address);
 	if(dashf(fname))
 	{	
@@ -3796,12 +3816,12 @@ int find_mail_user()
 					move(2,0);
 					clrtobot ();
 					sprintf(genbuf,"Email:%s\n",email);
-					prints(genbuf);
+					prints("%s", genbuf);
 				}
 				sprintf(genbuf,"用户id:%s\n",userid);
-				prints(genbuf);
+				prints("%s", genbuf);
 	 			sprintf(genbuf,"用户认证ip:%s\n\n",ip);
-				prints(genbuf);
+				prints("%s", genbuf);
 			}
 		}
 	}

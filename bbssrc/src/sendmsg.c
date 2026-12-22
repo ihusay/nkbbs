@@ -50,7 +50,7 @@ int get_msg(char* uid, char* msg, int line)
 	clrtoeol();
 	prints("ËÍÒôÐÅ¸ø£º%s", uid);
 	//	prints("ËÍÒôÐÅ¸ø:%-13s  ÇëÊäÈëÒôÐÅÄÚÈÝ,Ctrl+Q»»ÐÐ",uid); //add for msgs
-	memset(msg, 0, sizeof(msg));
+	msg[0] = '\0';
 	while (1)
 	{
 		getdata(line + 1, 0, "ÒôÐÅ : ", msg, 55, DOECHO, NA);
@@ -75,7 +75,7 @@ char msgchar(struct user_info* uin)
 	if(uin->mode==TYPEN)
 		return '#';
 	if(uin->mode==FIVE||uin->mode==BBSNET)
-		return '@@';
+		return '@';
 	if (isreject(uin))
 		return '*';
 	if ((uin->pager & ALLMSG_PAGER))
@@ -576,7 +576,7 @@ void r_msg2()
 			int     good_id, send_pid;
 			char   *ptr, usid[STRLEN];
 			ptr = strrchr(msg, '[');
-			send_pid = atoi(ptr + 1);
+			send_pid = ptr ? atoi(ptr + 1) : 0;
 			ptr = strtok(msg + 12, " [");
 			if (ptr == NULL)
 				good_id = NA;
@@ -772,7 +772,7 @@ void r_msg()
 					char   *ptr, usid[STRLEN];
 
 					ptr = strrchr(msg, '[');
-					send_pid = atoi(ptr + 1);
+					send_pid = ptr ? atoi(ptr + 1) : 0;
 					ptr = strtok(msg + 12, " [");
 					if (ptr == NULL)
 						good_id = NA;

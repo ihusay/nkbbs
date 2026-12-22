@@ -445,7 +445,7 @@ void multi_user_check()
 	if (!search_ulist(&uin, cmpuids2, usernum))
 		return;		/* user isn't logged in */
 
-	if (!uin.active || (uin.pid && kill(uin.pid, 0)&&uin.mode<20000 == -1))
+	if (!uin.active || (uin.pid && kill(uin.pid, 0) == -1 && uin.mode < 20000))
 		return;		/* stale entry in utmp file */
 
 	getdata(0, 0, "[1;37mÄúÏëÉ¾³ýÖØ¸´µÄ login Âð (Y/N)? [N][m",
@@ -556,12 +556,12 @@ void system_abort()
 	bbsd_exit(0);
 }
 char genbuff[80];
-void logattempt(char* uid, char* frm, char* wrongpasswd)
+void logattempt(char* uid, char* frm)
 {
 	char    fname[STRLEN];
 	getdatestring(time(0),NA);
-	sprintf(genbuf, "%-12.12s  %-30s %s %s\n",
-	        uid, datestring, frm, wrongpasswd);
+	sprintf(genbuf, "%-12.12s  %-30s %s\n",
+	        uid, datestring, frm);
 	sprintf(genbuff, "%-12.12s  %-30s %s\n",
 	        uid, datestring, frm);
 
@@ -571,41 +571,14 @@ void logattempt(char* uid, char* frm, char* wrongpasswd)
 
 }
 
-int check_tty_lines()
-{  /* dii.nju.edu.cn  zhch  2000.4.11 */
-	static unsigned char buf1[]= {255, 253, 31};
-	unsigned char buf2[100];
-	int n;
-	if(ttyname(0))
-		return;
-	write(0, buf1, 3);
-	n= read(0, buf2, 80);
-	if(n== 12)
-	{
-		if(buf2[0]!= 255|| buf2[1]!= 251|| buf2[2]!= 31)
-			return;
-		if(buf2[3]!= 255|| buf2[4]!= 250|| buf2[5]!= 31
-		        || buf2[10]!= 255|| buf2[11]!= 240)
-			return;
-		t_lines= buf2[9];
-	}
-	if(n== 9)
-	{
-		if(buf2[0]!= 255|| buf2[1]!= 250|| buf2[2]!= 31
-		        || buf2[7]!= 255|| buf2[8]!= 240)
-			return;
-		t_lines= buf2[6];
-	}
-	if(t_lines< 24 ||t_lines> 100)
-		t_lines=24;
-}
+#include "telnet_input.h"
 struct max_log_record
 {
 	int     year;
 	int     month;
 	int     day;
 	int     logins;
-	unsigned long   visit;
+	uint32_t visit;
 }
 max_log, wwwmax_log;
 void visitlog(void)
@@ -626,7 +599,7 @@ void visitlog(void)
 	flock(vfp, LOCK_EX);
 	lseek(vfp,(off_t)0,SEEK_SET);
 	read(vfp, &max_log,(size_t)sizeof(max_log));
-	if(max_log.year < 1990 || max_log.year > 2020)
+	if(max_log.year < 1990 || max_log.year > 2100)
 	{
 		now = time(0);
 		tm = localtime(&now);
@@ -685,7 +658,7 @@ void visitlog(void)
          sprintf(genbuf,"[1;32m×î¸ßÔÚÏß[±¾ÈÕ/Æù½ñ]:[[36m%d[32m/[36m%d[32m]·ÃÎÊÁ¿:[[36m%u[32m][m\n", maxtoday,max_log.logins,max_log.visit+wwwmax_log.visit);
 	#endif
 
-	prints(genbuf);
+	prints("%s", genbuf);
 #ifdef AddWaterONLY
 
 	{ FILE *fp;
@@ -843,7 +816,7 @@ void login_query()
 	{
 		while(fgets(genbuf, sizeof(genbuf), fp)!=NULL)
 		{
-			prints(genbuf);
+			prints("%s", genbuf);
 		}
 		fclose(fp);
 	}
@@ -1031,7 +1004,7 @@ if(file_exist(genbuf))
 			{
 				if (strlen(passbuf))
 				{
-					logattempt(currentuser.userid, fromhost, passbuf);
+					logattempt(currentuser.userid, fromhost);
 					prints("[1;31mÃÜÂëÊäÈë´íÎó (Password Error)...[m\n");
 				}
 			}
@@ -1048,7 +1021,7 @@ if(file_exist(genbuf))
 					fp=fopen(reclusionbuf,"r");
 					if(fp)
 					{
-						fscanf(fp,"%s",reclusiondaychar);
+						fscanf(fp,"%7s",reclusiondaychar);
 						fclose(fp);
 					}
 					else
@@ -1134,7 +1107,7 @@ if(file_exist(genbuf))
 					else
 					{
 						sprintf(genbuf,"[1;32m±¾ÕÊºÅÒÑÍ£ÓÃ¡£Ô­Òò [36m%s[32m[m\n",res);
-						prints(genbuf);
+						prints("%s", genbuf);
 					}
 					oflush();
 					sleep( 1 );
@@ -1345,7 +1318,8 @@ if(file_exist(genbuf))
 		term_init(currentuser.termtype);
 	}
 
-	check_tty_lines(); /* 2000.03.14 */
+	if (terminal.rows)
+		t_lines = terminal.rows;
 	sethomepath(genbuf, currentuser.userid);
 	mkdir(genbuf, 0755);
 	login_start_time = time(0);
@@ -1600,7 +1574,8 @@ if(get_num_records(fname,129)>1000)
 }
 
 	set_safe_record();
-	check_uinfo(&currentuser,0);
+	if (strcmp(currentuser.userid, "guest") != 0)
+		check_uinfo(&currentuser, 0);
 	strncpy(currentuser.lasthost, fromhost, 16);
 	currentuser.lasthost[15] = '\0';	/* dumb mistake on my part */
 
@@ -1686,7 +1661,7 @@ int chk_friend_book()
 	move(10, 0);
 	while (fgets(buf, sizeof(buf), fp) != NULL)
 	{
-		char    uid[14];
+		char    uid[STRLEN];
 		char    msg[STRLEN];
 		struct user_info *uin;
 		ptr = strstr(buf, "@");
@@ -1694,8 +1669,7 @@ int chk_friend_book()
 			continue;
 		ptr++;
 		strcpy(uid, ptr);
-		ptr = strstr(uid, "\n");
-		*ptr = '\0';
+		uid[strcspn(uid, "\r\n")] = '\0';
 		idnum = atoi(buf);
 		if (idnum != usernum || idnum <= 0)
 			continue;

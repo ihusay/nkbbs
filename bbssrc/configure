@@ -8,6 +8,11 @@
 # This configure script is free software; the Free Software Foundation
 # gives unlimited permission to copy, distribute and modify it.
 
+# The Linux build uses the checked-in site defaults and the current user.
+if test "$(uname -s)" = Linux && test -z "$*"; then
+  exec make configure
+fi
+
 # Defaults:
 ac_help=
 ac_default_prefix=/usr/local
@@ -1479,9 +1484,9 @@ echo -n "The ID of your site --> [NanKaiBBS] "
 read BBS_ID
 BBS_ID=${BBS_ID:-NanKaiBBS}
 
-echo -n "The name of your site --> [南开人社区] "
+echo -n "The name of your site --> [我爱南开站] "
 read BBS_CNAME
-BBS_CNAME=${BBS_CNAME:-"南开人社区"}
+BBS_CNAME=${BBS_CNAME:-"我爱南开站"}
 
 echo -n "The domain name of your site --> [all.inankai.net] "
 read DOMAIN

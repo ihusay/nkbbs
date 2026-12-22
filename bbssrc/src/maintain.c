@@ -252,7 +252,7 @@ int get_grp(char seekstr[STRLEN])
 			fclose(fp);
 			strtok(NULL, "/");
 			namep = strtok(NULL, "/");
-			if (strlen(namep) < 30)
+			if (namep != NULL && strlen(namep) < 30)
 			{
 				strcpy(lookgrp, namep);
 				return 1;
@@ -632,9 +632,9 @@ int scan_register_form(char* regfile)
 						}
 					}
 				}
-				system("cp /home/bbs/etc/f_fill  /home/bbs/tmp/fletter");
+				system("cp "BBSHOME"/etc/f_fill "BBSHOME"/tmp/fletter");
 				char FL[STRLEN];
-				sprintf(FL,"/home/bbs/tmp/fletter");
+				sprintf(FL,BBSHOME"/tmp/fletter");
 				FILE * fail=fopen(FL,"a");
 				if(fail==NULL)
 				{
@@ -658,7 +658,7 @@ int scan_register_form(char* regfile)
 					substitute_record(PASSFILE, &uinfo, sizeof(uinfo), unum);
 					fclose(fail);
 					mail_file(FL,uinfo.userid, uinfo.address);
-					system("rm -f /home/bbs/tmp/fletter");
+					system("rm -f "BBSHOME"/tmp/fletter");
 
 				}
 				break;

@@ -92,7 +92,7 @@ user_display(char* filename, int number, int mode)
 	return;
 }
 
-char* cexp(int exp)
+char* bbs_experience(int exp)
 {
 	if (exp == -9999)
 		return GLY_CEXP0;
@@ -347,7 +347,7 @@ void showstuff(char *buf)
 			"wea_2_w", weatherbuf + 8 * 64,
 	        NULL, NULL,
 	    };
-	if (!*ipdata || wuptime < time(NULL) - WEATHERUPDATE)
+	if (access("bin/city.php", X_OK) == 0 && (!*ipdata || wuptime < time(NULL) - WEATHERUPDATE))
 	{
 		wuptime = time(NULL);
 		strncpy(buf2, currentuser.lasthost, 40);
@@ -363,7 +363,7 @@ void showstuff(char *buf)
 		fp = popen(buf1, "r");
 		if (fp)
 		{
-			fgets(ipdata, 80, fp);
+			fgets(ipdata, sizeof(ipdata), fp);
 			p = strchr(ipdata, '\n');
 			if (p)
 			{
@@ -398,7 +398,7 @@ void showstuff(char *buf)
 					*p = 0;
 				}
 			}
-			fclose(fp);
+			pclose(fp);
 		}
 		else
 		{
@@ -420,7 +420,7 @@ void showstuff(char *buf)
 	{
 		tmpnum = countexp(&currentuser);
 		sprintf(exp, "%d", tmpnum);
-		strcpy(ccexp, cexp(tmpnum));
+		strcpy(ccexp, bbs_experience(tmpnum));
 		tmpnum = countperf(&currentuser);
 		sprintf(perf, "%d", tmpnum);
 		strcpy(ccperf, cperf(tmpnum));

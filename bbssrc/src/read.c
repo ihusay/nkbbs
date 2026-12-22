@@ -32,7 +32,6 @@ struct fileheader SR_fptr;
 int     SR_BMDELFLAG = NA;
 char   *pnt;
 int	my_get_records (char *, char *, int, int, int);
-int	get_records ();
 int	kaka_pic (void);
 int editpattern();
 extern int	noreply;
@@ -201,6 +200,23 @@ void draw_entry(char* (*doentry)(), struct keeploc* locmem, int num, int ssize)
 
 
 
+/* Records loaded for the current i_read() level, starting at top_line. */
+static int pnt_entries;
+
+/* Commands may open another list, which replaces the shared page state. */
+static int read_key(struct one_key *rcmdlist, struct keeploc *locmem, int ch,
+                    int ssize, char *page, int entries, int lines)
+{
+	int mode;
+	pnt = page;
+	pnt_entries = entries;
+	screen_len = lines;
+	mode = i_read_key(rcmdlist, locmem, ch, ssize);
+	pnt = page;
+	screen_len = lines;
+	return mode;
+}
+
 void i_read(int cmdmode,char* direct,int (*dotitle)(),char* (*doentry)(),struct one_key *rcmdlist,int ssize)
 {
 	extern int talkrequest;
@@ -212,7 +228,8 @@ void i_read(int cmdmode,char* direct,int (*dotitle)(),char* (*doentry)(),struct 
 	int     num, entries;
 	int	ntop = 0;
 	int	size = sizeof (struct fileheader);
-	screen_len = t_lines - 4;//屏幕显示内容条目数，t_lines=24
+	const int lines = t_lines - 4;
+	screen_len = lines;//屏幕显示内容条目数，t_lines=24
 	modify_user_mode(cmdmode);
 	ptr = pnt = calloc(screen_len, ssize);
 	strcpy(currdirect, direct);
@@ -274,7 +291,8 @@ void i_read(int cmdmode,char* direct,int (*dotitle)(),char* (*doentry)(),struct 
 					prints("按Ctrl+A将光标所指位置的目录或文件收藏至此。\n");
 					pressanykey();
 				}
-		free(pnt);
+		free(ptr);
+		pnt = NULL;
 		return;
 	}
 
@@ -354,7 +372,7 @@ void i_read(int cmdmode,char* direct,int (*dotitle)(),char* (*doentry)(),struct 
 				         (uinfo.invisible==1)?"C":"c",buf,(allstay /60)%1000,allstay%60);
 				move(t_lines-1, 0);
 				clrtoeol();
-				prints(pntbuf);
+				prints("%s", pntbuf);
 			}    //add by yiyo 显示跳转文章数
 
 		}
@@ -372,7 +390,7 @@ void i_read(int cmdmode,char* direct,int (*dotitle)(),char* (*doentry)(),struct 
 			if(lbc)
 				update_endline();//add by yiyo
 			lbc = 0;
-			mode = i_read_key(rcmdlist, locmem, ch, ssize);
+			mode = read_key(rcmdlist, locmem, ch, ssize, ptr, entries, lines);
 
 			while (mode == READ_NEXT || mode == READ_PREV)
 			{
@@ -416,7 +434,7 @@ void i_read(int cmdmode,char* direct,int (*dotitle)(),char* (*doentry)(),struct 
 					}
 				}
 				num = locmem->crs_line - locmem->top_line;
-				mode = i_read_key(rcmdlist, locmem, ch, ssize);
+				mode = read_key(rcmdlist, locmem, ch, ssize, ptr, entries, lines);
 			}
 			modify_user_mode(cmdmode);
 		}
@@ -551,7 +569,8 @@ void i_read(int cmdmode,char* direct,int (*dotitle)(),char* (*doentry)(),struct 
 			break;
 	}	/* Efan: End of while	*/
 	clear();
-	free(pnt);
+	free(ptr);
+	pnt = NULL;
 }
 
 int my_get_records (char * filename, char * rptr, int size, int id, int number)
@@ -776,6 +795,9 @@ int i_read_key(struct one_key* rcmdlist, struct keeploc* locmem, int ch, int ssi
 		{
 			if (rcmdlist[i].key == ch)
 			{
+				int n = locmem->crs_line - locmem->top_line;
+				if (n < 0 || n >= pnt_entries)
+					return PARTUPDATE;	/* no such record on this page */
 				mode = (*(rcmdlist[i].fptr)) (locmem->crs_line,
 				                              &pnt[(locmem->crs_line - locmem->top_line) * ssize],
 				                              currdirect);
@@ -894,7 +916,7 @@ int Mail_func2(int ent, struct fileheader *fileinfo, char *direct)
 	}
 	sprintf(buf, "%s ", subBMitems[dotype - 1]);
 	for (i = 0; i < 2; i++)
-		sprintf(buf, "%s(%d)%s ", buf, i + 1, SR_BMitems[i]);
+		sprintf(buf + strlen(buf), "(%d)%s ", i + 1, SR_BMitems[i]);
 	strcat(buf, "? [0]: ");
 	getdata(t_lines - 1, 0, buf, ch, 3, DOECHO, YEA);
 	BMch = atoi(ch);
@@ -1048,7 +1070,7 @@ int SR_BMfunc(int ent, struct fileheader *fileinfo, char *direct)
 	}
 	sprintf(buf, "%s ", subBMitems[dotype - 1]);
 	for (i = 0; i < 7; i++)
-		sprintf(buf, "%s(%d)%s ", buf, i + 1, SR_BMitems[i]);
+		sprintf(buf + strlen(buf), "(%d)%s ", i + 1, SR_BMitems[i]);
 	strcat(buf, "? [0]: ");
 	getdata(t_lines - 1, 0, buf, ch, 3, DOECHO, YEA);
 	BMch = atoi(ch);
@@ -1118,7 +1140,7 @@ int SR_BMfunc(int ent, struct fileheader *fileinfo, char *direct)
 			saveline(t_lines - 1, 1);
 			return DONOTHING;
 		}
-		fscanf(fn,"%s",annpath);
+		fscanf(fn,"%511s",annpath);
 		fclose(fn);
 		if (!dashd(annpath))
 		{
@@ -1598,7 +1620,7 @@ int sread(int readfirst, int auser, struct fileheader *ptitle)
 				struct shortfile *bp;
 				extern struct shortfile *getbcache();
 
-				bp = getbcache(currboard);
+				bp = board_or_empty(currboard);
 				noreply=ptitle->accessed[0]&FILE_NOREPLY||bp->flag&NOREPLY_FLAG;
 				if(!noreply || HAS_PERM(PERM_SYSOP)||chk_currBM(currBM))
 				{
@@ -1793,6 +1815,8 @@ int search_articles(struct keeploc* locmem, char* query, int offset, int aflag, 
 		}
 		//ptr = aflag ?SR_fptr.owner : SR_fptr.title;
 		ptr = aflag ? strtok(SR_fptr.owner ," "): SR_fptr.title;
+		if (ptr == NULL)
+			ptr = "";
 		if (complete_search == 1)
 		{
 			if((*ptr=='R'||*ptr=='r')&&(*(ptr+1)=='E'||*(ptr+1)=='e')
@@ -2023,7 +2047,7 @@ int deny_from_article(int ent,struct fileheader* fileinfo, char* direct)//add by
 	}
 	if(fileinfo->owner[0]!='\0')
 	{
-		sprintf(filename,"/home/bbs/boards/%s/deny_users",currboard);
+		sprintf(filename,BBSHOME"/boards/%s/deny_users",currboard);
 		seek = seek_in_file(filename,fileinfo->owner);
 	}
 	else return DONOTHING;
@@ -2072,7 +2096,7 @@ int deny_from_article(int ent,struct fileheader* fileinfo, char* direct)//add by
 							"\t因封禁时间已过，现恢复您在 [%s] 板的『发表文章』权力。\n\n",
 							fileinfo->owner, currboard);
 					if(strcmp(buf, ""))
-						sprintf(msgbuf, "%s\t解封附言：[%s]\n", msgbuf, buf);
+						sprintf(msgbuf + strlen(msgbuf), "\t解封附言：[%s]\n", buf);
 					autoreport(repbuf,msgbuf,YEA,fileinfo->owner);
 					pressanykey();
 				}

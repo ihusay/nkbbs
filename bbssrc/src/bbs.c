@@ -345,7 +345,7 @@ int search_all_id()
         //add by tdhlshx
 
         if(getuser(uident)) {
-                memcpy(&user_uident,&lookupuser,sizeof(uinfo));
+                user_uident = lookupuser;
                 userfirstl=user_uident.firstlogin;
         }
 
@@ -400,7 +400,7 @@ int search_all_id()
                         continue;
                 //        while(!get_record(buf, &xfh, sizeof(xfh), i)) {
                 while(1) {
-                        if(fread(&xfh, sizeof(xfh), 1, fp)<=0)
+                        if(snum >= 10000 || fread(&xfh, sizeof(xfh), 1, fp)<=0)
                                 break;
                         if( !strcasecmp(xfh.owner,uident) ) {
                                 snum++;
@@ -416,21 +416,19 @@ int search_all_id()
                                 if (!strncmp("Re:",xfh.title,3)
                                                 || !strncmp("RE:",xfh.title, 3)) {
                                         if(userfirstl>filetime)
-                                                sprintf(flist[snum-1],"%-16s %14s * %-50s",
+                                                snprintf(flist[snum-1], sizeof flist[0], "%-16s %14s * %-50s",
                                                         abo.filename, date, xfh.title);
                                         else
-                                                sprintf(flist[snum-1],"%-16s %14s %-50s",
+                                                snprintf(flist[snum-1], sizeof flist[0], "%-16s %14s %-50s",
                                                         abo.filename, date, xfh.title);
-                                        flist[snum-1][80] = '\0';
                                 } else {
                                         if(userfirstl>filetime)
-                                                sprintf(flist[snum-1],"%-16s %14s *¡ñ %-47s",
+                                                snprintf(flist[snum-1], sizeof flist[0], "%-16s %14s *¡ñ %-47s",
                                                         abo.filename, date, xfh.title);
                                         else
 
-                                                sprintf(flist[snum-1],"%-16s %14s ¡ñ %-47s",
+                                                snprintf(flist[snum-1], sizeof flist[0], "%-16s %14s ¡ñ %-47s",
                                                         abo.filename, date, xfh.title);
-                                        flist[snum-1][80] = '\0';
                                 }
                                 z=0;
                                 buf1[0]='\0';
@@ -471,7 +469,7 @@ int search_all_id()
         prints("(0) Àë ¿ª\n");
         prints("(1) °´ÌÖÂÛÇøË³Ðò\n");
         prints("(2) °´Ê±¼äË³Ðò(½ÏÂý)");
-        getdata(12,0,"Ñ¡Ôñ [1]£º", choice, 2, DOECHO, NULL, YEA);
+        getdata(12,0,"Ñ¡Ôñ [1]£º", choice, 2, DOECHO, YEA);
 lab:
         if( z == 1 )
                 choice[0]='2';
@@ -712,7 +710,7 @@ if(!HAS_PERM(PERM_SYSOP) || deny_s_board(abo.filename)) {
                         continue;
                 //        while(!get_record(buf, &xfh, sizeof(xfh), i)) {
                 while(1) {
-                        if(fread(&xfh, sizeof(xfh), 1, fp)<=0)
+                        if(snum >= 10000 || fread(&xfh, sizeof(xfh), 1, fp)<=0)
                                 break;
                         if( strstr(xfh.title,uident) ) {
                                 snum++;
@@ -724,11 +722,9 @@ if(!HAS_PERM(PERM_SYSOP) || deny_s_board(abo.filename)) {
                                 }
                                 if (!strncmp("Re:",xfh.title,3) || !strncmp("RE:",xfh.title,
                                                 3)) {
-                                        sprintf(flist[snum-1],"%14s %-47s\n",date, xfh.title);
-                                        flist[snum-1][80] = '\0';
+                                        snprintf(flist[snum-1], sizeof flist[0], "%14s %-47s\n",date, xfh.title);
                                 } else {
-                                        sprintf(flist[snum-1],"%14s ¡ñ %-44s\n",date, xfh.title);
-                                        flist[snum-1][80] = '\0';
+                                        snprintf(flist[snum-1], sizeof flist[0], "%14s ¡ñ %-44s\n",date, xfh.title);
                                 }
                                 z=0;
                                 buf1[0]='\0';
@@ -763,7 +759,7 @@ if(!HAS_PERM(PERM_SYSOP) || deny_s_board(abo.filename)) {
         prints("(0) Àë ¿ª\n");
         prints("(1) °´ÌÖÂÛÇøË³Ðò\n");
         prints("(2) °´Ê±¼äË³Ðò(½ÏÂý)");
-        getdata(13,0,"Ñ¡Ôñ [1]£º", choice, 2, DOECHO, NULL, YEA);
+        getdata(13,0,"Ñ¡Ôñ [1]£º", choice, 2, DOECHO, YEA);
 lab:
         if( z == 1 )
                 choice[0]='2';
@@ -1053,7 +1049,7 @@ int set_safe_record()
 
 char* sethomepath(char* buf, char* userid)
 {
-        sprintf(buf, "home/%c/%s", toupper(userid[0]), userid);
+        nk_sprintf(buf, STRLEN, "home/%c/%s", toupper(userid[0]), userid);
         return buf;
 }
 /*Add by SmallPig*/
@@ -1120,11 +1116,11 @@ int chk_currZM()
 	struct shortfile *b_father;
 	char temp_BM[BM_LEN - 1];
 	char *ptr;
-        b_children = getbcache(currboard);
+        b_children = board_or_empty(currboard);
 	if(b_children->flag & CHILDBOARD_FLAG)
 	{
-		b_father=getbcache(b_children->owner);
-		memcpy(temp_BM,b_father->BM,BM_LEN - 1);
+		b_father=board_or_empty(b_children->owner);
+		strncpy(temp_BM,b_father->BM,BM_LEN - 1);
         	ptr = strtok(temp_BM, ",: ;|&()\0\n");
         	while(1) 
 		{
@@ -1184,20 +1180,19 @@ void setquotefile(char filepath[])
 
 char* sethomefile(char* buf, char* userid, char* filename)
 {
-        sprintf(buf, "home/%c/%s/%s", toupper(userid[0]), userid, filename);
+        nk_sprintf(buf, STRLEN, "home/%c/%s/%s", toupper(userid[0]), userid, filename);
         return buf;
 }
 
 char* setuserfile(char* buf, char* filename)
 {
-        sprintf(buf, "home/%c/%s/%s", toupper(currentuser.userid[0]), currentuser.userid, filename);
+        nk_sprintf(buf, STRLEN, "home/%c/%s/%s", toupper(currentuser.userid[0]), currentuser.userid, filename);
         return buf;
 }
 
 char* setbpath(char* buf, char*  boardname)
 {
-        strcpy(buf, "boards/");
-        strcat(buf, boardname);
+        nk_sprintf(buf, STRLEN, "boards/%s", boardname);
         return buf;
 }
 
@@ -1227,30 +1222,30 @@ int setbdir(char* buf, char* boardname)
         }
         dir[STRLEN - 1] = '\0';
         if( digestmode == 5 || digestmode == 6)
-                sprintf(buf, "boards/%s/SOMEONE.%s.DIR.%d",boardname,someoneIDs,digestmode-5);
+                nk_sprintf(buf, STRLEN, "boards/%s/SOMEONE.%s.DIR.%d",boardname,someoneIDs,digestmode-5);
         else if ( digestmode == 7 )
-                sprintf(buf, "boards/%s/KEY.%s.DIR",boardname,currentuser.userid);
+                nk_sprintf(buf, STRLEN, "boards/%s/KEY.%s.DIR",boardname,currentuser.userid);
         else if ( digestmode == 8 )
-	        sprintf(buf, "boards/%s/.junk",boardname);
+	        nk_sprintf(buf, STRLEN, "boards/%s/.junk",boardname);
 		else
-                sprintf(buf, "boards/%s/%s", boardname, dir);
+                nk_sprintf(buf, STRLEN, "boards/%s/%s", boardname, dir);
         //return buf;
 }
 
 int setbfile(char* buf, char* boardname, char* filename)
 {
-        sprintf(buf, "boards/%s/%s", boardname, filename);
+        nk_sprintf(buf, STRLEN, "boards/%s/%s", boardname, filename);
         //return buf;
 }
 
 void setmfile(char *buf,char *userid, char *filename)
 {
-        sprintf(buf,"mail/%c/%s/%s",toupper(userid[0]),userid, filename);
+        nk_sprintf(buf, STRLEN, "mail/%c/%s/%s",toupper(userid[0]),userid, filename);
 }
 
 char* setmdir(char* buf, char* userid)
 {
-        sprintf(buf,"mail/%c/%s/.DIR",toupper(userid[0]),userid);
+        nk_sprintf(buf, STRLEN, "mail/%c/%s/.DIR",toupper(userid[0]),userid);
         return buf;
 }
 
@@ -1395,7 +1390,7 @@ int junkboard()
                 return 1;
         else
                 //return seek_in_file("etc/junkboards",currboard);
-		return getbcache(currboard)->flag2&JUNK_FLAG;//by loveni
+		return board_or_empty(currboard)->flag2&JUNK_FLAG;//by loveni
 }
 
 int Post()
@@ -1574,8 +1569,8 @@ void readtitle()
 
         char    header[STRLEN], title[STRLEN];
         char    readmode[11];
-        bp = getbcache(currboard);
-        memcpy(currBM, bp->BM, BM_LEN - 1);
+        bp = board_or_empty(currboard);
+        strncpy(currBM, bp->BM, BM_LEN - 1);
         bnum = 0;
         for (i =0,j =0 ;currBM[i] != '\0';i++) {
                 if( currBM[i] == ' ' ) {
@@ -1730,7 +1725,7 @@ char* readdoent(int num, struct fileheader* ent)    // ÎÄÕÂÁÐ±í
 
         if (ent->accessed[1] & FILE_TIP && chk_currBM(currBM))
                 strcpy (cnum, "\33[35m");
-        bp = getbcache(currboard);
+        bp = board_or_empty(currboard);
         if ( ent->accessed[0] & FILE_NOREPLY || bp->flag & NOREPLY_FLAG)
                 noreply = 1;
         else
@@ -2000,7 +1995,7 @@ int read_post(int ent, struct fileheader* fileinfo, char* direct)
         strncpy(quote_file, genbuf, sizeof(quote_file));
         strcpy(quote_board, currboard);
         strcpy(quote_title, fileinfo->title);
-        quote_file[255] = fileinfo->filename[STRLEN - 2];
+        quote_file[sizeof(quote_file) - 1] = '\0';
         strcpy(quote_user, fileinfo->owner);
 #ifndef NOREPLY
 
@@ -2031,8 +2026,9 @@ int read_post(int ent, struct fileheader* fileinfo, char* direct)
                 strcpy(ReadPost, fileinfo->title);
         } else {
                 strcpy(ReplyPost, fileinfo->title);
-                for (cou = 0; cou < STRLEN; cou++)
+                for (cou = 0; cou < STRLEN - 4; cou++)
                         ReadPost[cou] = ReplyPost[cou + 4];
+                ReadPost[cou] = '\0';
         }
 
         refresh();
@@ -2075,7 +2071,7 @@ int read_post(int ent, struct fileheader* fileinfo, char* direct)
         case 'r':
                 if(!iscompact)     {
                         struct shortfile *bp;
-                        bp = getbcache(currboard);
+                        bp = board_or_empty(currboard);
                         noreply = fileinfo->accessed[0] & FILE_NOREPLY
                                   ||bp->flag & NOREPLY_FLAG ;
                         local_article=(fileinfo->filename[STRLEN-2]=='L');
@@ -2751,7 +2747,7 @@ void getcross(char *filepath, int mode)
                 fprintf(of,"[1;41;33m·¢ÐÅÈË: %s (×Ô¶¯·¢ÐÅÏµÍ³), ÐÅÇø: %s%*s[m\n",
                         BBSID,quote_board,48-strlen(BBSID)-strlen(quote_board)," ");
                 /* add for 'FILTER' */
-                if(!(getbcache(currboard)->flag2&NOFILTER_FLAG))
+                if(!(board_or_empty(currboard)->flag2&NOFILTER_FLAG))
 		//loveni
 		if(bad_words(quote_title)) {
                         badwords=YEA;
@@ -2766,7 +2762,7 @@ void getcross(char *filepath, int mode)
         }
         while (fgets(buf, 256, inf) != NULL) {
                 /* add for 'FILTER' */
-                if(!(getbcache(currboard)->flag2&NOFILTER_FLAG))//loveni
+                if(!(board_or_empty(currboard)->flag2&NOFILTER_FLAG))//loveni
 		if(bad_words(buf)) {
                         badwords=YEA;
                 }
@@ -2835,6 +2831,8 @@ int post_reply(int ent, struct fileheader* fileinfo,char* direct)
                         fclose(fp);
                 }
                 t = strtok(genbuf, ":");
+                if (t == NULL)
+                        t = "";
                 if (strncmp(t, "·¢ÐÅÈË", 6) == 0 ||
                                 strncmp(t, "¼ÄÐÅÈË", 6) == 0 ||
                                 strncmp(t, "Posted By", 9) == 0 ||
@@ -2979,7 +2977,7 @@ int post_cross(int islocal, int mode)
         strncpy(postfile.owner, whopost, STRLEN);
         setbfile(filepath, currboard, postfile.filename);
 
-        bp = getbcache(currboard);
+        bp = board_or_empty(currboard);
         local_article = YEA;
         if ((islocal == 'S' || islocal == 's') && (bp->flag & OUT_FLAG))
                 local_article = NA;
@@ -3331,7 +3329,7 @@ int post_article(char* post_board,char* mailid)
 		memset(&postfile, 0, sizeof(postfile));
         clear();
         show_board_notes(postboard, 1);
-        bp = getbcache(postboard);
+        bp = board_or_empty(postboard);
         if(bp->flag&OUT_FLAG && replytitle[0] == '\0')
                 local_article = NA;
 #ifndef NOREPLY
@@ -3533,11 +3531,12 @@ int patternpost(char *file,char *oldtitle,int num)
         char *ptr[MQ+1];
 	ptr[0]=oldtitle; 
         sprintf(genbuf,"%s%s%s",q.title1,oldtitle,q.title2);
-        strcpy(oldtitle,genbuf);
+        nk_strcpy(oldtitle,STRLEN,genbuf);
         write_header(out,0);
 
 	int size=0,i;
         char c;
+        if(p.question > MQ) p.question = MQ;
         for(i=1;i<=p.question ;i++ ){
 			clear();
 			move(0,0);
@@ -3547,8 +3546,9 @@ int patternpost(char *file,char *oldtitle,int num)
    	    size=q.q[i-1].size;
            
 	    prints("»Ø´ð [ÏÞ%d×Ö]:\n",size);
-   	    ptr[i]=(char *)malloc(size);
-	    bzero(ptr[i],size);
+   	    if(size < 1 || size > AS) size = 8;
+   	    ptr[i]=(char *)malloc(size + 1);
+	    bzero(ptr[i],size + 1);
             if(size<80)   
                 getdata(10,0,0,(char*) ptr[i],size,DOECHO, NA);                       
 	    else{
@@ -3689,7 +3689,7 @@ int edit_post(int ent, struct fileheader *fileinfo, char *direct)
                         //if (strcmp(fileinfo->owner, currentuser.userid)) return DONOTHING;
                         if(!IsTheFileOwner(fileinfo))
                                 return DONOTHING;
-                        bp = getbcache(currboard);
+                        bp = board_or_empty(currboard);
                         if ((bp->flag & ANONY_FLAG) && !strcmp(fileinfo->owner, currboard))
                                 return DONOTHING;
                 }
@@ -3790,7 +3790,7 @@ int edit_title(int ent, struct fileheader* fileinfo, char* direct)
                 //	if(strcmp(fileinfo->owner,currentuser.userid))return DONOTHING;
                 if(!IsTheFileOwner(fileinfo))
                         return DONOTHING;
-                bp = getbcache(currboard);
+                bp = board_or_empty(currboard);
                 if ((bp->flag & ANONY_FLAG) && !strcmp(fileinfo->owner, currboard))
                         return DONOTHING;
         }
@@ -3798,7 +3798,7 @@ int edit_title(int ent, struct fileheader* fileinfo, char* direct)
         getdata(t_lines - 1, 0, "ÐÂÎÄÕÂ±êÌâ: ", buf, 50, DOECHO, NA);
         if(!strcmp(buf,fileinfo->title))
                 return PARTUPDATE;
-        if(!(getbcache(currboard)->flag2&NOFILTER_FLAG))//loveni
+        if(!(board_or_empty(currboard)->flag2&NOFILTER_FLAG))//loveni
 	if(bad_words(buf))
                 return PARTUPDATE; //add for 'FILTER'
         check_title(buf);
@@ -4210,7 +4210,7 @@ int move_post(int ent,struct fileheader* fileinfo, char* direct)
                 if(digestmode==2||!strcmp(currboard,"deleted")||!strcmp(currboard,"junk")||!strncmp(currboard,"syssecurity", 11))
                         return DONOTHING;
 
-                bp = getbcache(currboard);
+                bp = board_or_empty(currboard);
                 if((bp->flag&ANONY_FLAG) && !strcmp(fileinfo->owner,currboard))
                         return DONOTHING;
 
@@ -4315,7 +4315,7 @@ int del_post(int ent, struct fileheader *fileinfo, char *direct,int dflag)
                 struct shortfile *bp;
                 if (! (owned && IScurrent))
                         return DONOTHING;
-                bp = getbcache(currboard);
+                bp = board_or_empty(currboard);
                 if ((bp->flag & ANONY_FLAG) && !strcmp(usrid, currboard))
                         return DONOTHING;
         }
@@ -4550,7 +4550,7 @@ int clear_new_flag(int ent, struct fileheader* fileinfo, char* direct)
 int new_flag_clearto(int ent, struct fileheader *fileinfo, char *direct)
 {
         if (fileinfo->accessed[1] & FILE_ONTOP)
-                return clear_new_flag (ent, direct, YEA);
+                return clear_new_flag(ent, fileinfo, direct);
         else
                 return flag_clearto(ent, direct, NA);
 }
@@ -4558,7 +4558,7 @@ int new_flag_clearto(int ent, struct fileheader *fileinfo, char *direct)
 int new_flag_clear(int ent, struct fileheader *fileinfo, char *direct)
 {
         //	return flag_clearto(ent, direct, YEA);
-        return clear_new_flag(ent, direct, YEA);
+        return clear_new_flag(ent, fileinfo, direct);
 }
 
 /* Added by netty to handle post saving into (0)Announce */
@@ -4619,7 +4619,7 @@ int Import_post(int ent, struct fileheader *fileinfo, char *direct)
                 presskeyfor("¶Ô²»Æð, ÄãÃ»ÓÐÉè¶¨Ë¿Â·. ÇëÏÈÓÃ f Éè¶¨Ë¿Â·.",t_lines-1);
                 return 1;
         }
-        fscanf(fn,"%s",annpath);
+        fscanf(fn,"%511s",annpath);
         fclose(fn);
         if (!dashd(annpath))
         {
@@ -4812,11 +4812,15 @@ int AddPCorpusself(char * userid)
                 getdata(14,0,"ÇëÊäÈëÄúµÄÎÄ¼¯±êÌâ(ÎÄ¼¯½¨Á¢ºó,Äú½«ÎÞÈ¨ÐÞ¸Ä´Ë±êÌâ):",title,39,DOECHO,YEA);
                 if(title[0] == '\0')
                         sprintf(title,"%s µÄ¸öÈËÎÄ¼¯",currentuser.userid);
-                sprintf(title, "%-38.38s(BM: %s)", title, currentuser.userid);
-                sprintf(digestpath,"%s/%c",digestpath,toupper(currentuser.userid[0]));
+                {
+                char base[39];
+                snprintf(base, sizeof base, "%s", title);
+                sprintf(title, "%-38s(BM: %s)", base, currentuser.userid);
+        }
+                sprintf(digestpath + strlen(digestpath), "/%c",toupper(currentuser.userid[0]));
                 sprintf(ftitle,"¸öÈËÎÄ¼¯ £­£­ (Ê××ÖÄ¸ %c)", toupper(currentuser.userid[0]));
                 linkto(digestpath, currentuser.userid, title);
-                sprintf(personalpath, "%s/.Names", personalpath);
+                sprintf(personalpath + strlen(personalpath), "/.Names");
                 if ((fn = fopen(personalpath, "w")) == NULL) {
                         return -1;
                 }
@@ -4832,7 +4836,7 @@ int AddPCorpusself(char * userid)
 
                         securityreport(secu);
                         move(16,0);
-                        prints(secu);
+                        prints("%s", secu);
                         sethomefile(genbuf,currentuser.userid,".announcepath");
                         report(genbuf);
                         if(fn = fopen(genbuf,"w+")) {
@@ -4915,7 +4919,7 @@ int Import_post_range(int ent, struct fileheader *fileinfo, char *direct)
          presskeyfor("¶Ô²»Æð, ÄãÃ»ÓÐÉè¶¨Ë¿Â·. ÇëÏÈÓÃ f Éè¶¨Ë¿Â·.",t_lines-1);
          return PARTUPDATE;
  }
- fscanf(fn,"%s",annpath);
+ fscanf(fn,"%511s",annpath);
  fclose(fn);
  if (!dashd(annpath))
  {
@@ -5272,7 +5276,7 @@ int Q_Goodbye()
                 char    buf[STRLEN], *ptr;
                 if ((fp = fopen("friendbook", "r")) != NULL) {
                         while (fgets(buf, sizeof(buf), fp) != NULL) {
-                                char    uid[14];
+                                char    uid[STRLEN];
                                 ptr = strstr(buf, "@");
                                 if (ptr == NULL) {
                                         del_from_file("friendbook", buf);
@@ -5280,8 +5284,7 @@ int Q_Goodbye()
                                 }
                                 ptr++;
                                 strcpy(uid, ptr);
-                                ptr = strstr(uid, "\n");
-                                *ptr = '\0';
+                                uid[strcspn(uid, "\r\n")] = '\0';
                                 if (!strcmp(uid, currentuser.userid))
                                         del_from_file("friendbook", buf);
                         }
@@ -5313,10 +5316,10 @@ int Goodbye()
                                 continue;
                         ptr = strtok(buf," \n\r\t");
                         if(ptr) {
-                                strncpy(sysoplist[i],ptr,14);
+                                snprintf(sysoplist[i], sizeof sysoplist[i], "%s", ptr);
                                 ptr = strtok(NULL, " \n\r\t");
                                 if(ptr) {
-                                        strncpy(syswork[i],ptr,20);
+                                        snprintf(syswork[i], sizeof syswork[i], "%s", ptr);
                                 } else
                                         strcpy(syswork[i],"[Ö°Îñ²»Ã÷]");
                                 i ++;
@@ -5698,8 +5701,8 @@ int check_bBM(char * board)
 {
         struct shortfile *bp;
         char BMS[BM_LEN - 1];
-        bp = getbcache(board);
-        memcpy(BMS, bp->BM, BM_LEN - 1);
+        bp = board_or_empty(board);
+        strncpy(BMS, bp->BM, BM_LEN - 1);
         return chk_currBM(BMS);
 }
 
@@ -5835,7 +5838,7 @@ int efantest (char* name, char* prompt)
         move (3, 0);
         clrtobot ();
         move (5, 0);
-        prints (buf);
+        prints("%s", buf);
         pressreturn ();
         return 1;
 }
@@ -6053,7 +6056,7 @@ int entercompact(int num,struct compact *a,char *direct)
         sprintf(genbuf,"compact/%s/compact",currboard);
         struct compact p;
         get_record(genbuf,&p,sizeof(p),num);
-        sprintf(genbuf,"compact/%s/%s/.DIR",currboard,p.dir);
+        sprintf(genbuf,"compact/%s/%d/.DIR",currboard,p.dir);
         i_read(COMPACTREADING, genbuf, compacttitle, readdoent, &compactreading_comms[0], sizeof(struct fileheader));
 }
 

@@ -31,6 +31,7 @@ $Id: station.c,v 1.2 2008-11-27 11:06:19 madoldman Exp $
 #endif
 #include <sys/socket.h>
 #include <netinet/in.h>
+#include <arpa/inet.h>
 #include <netdb.h>
 
 #ifdef LINUX
@@ -184,7 +185,7 @@ int
 Isspace(ch)
 char    ch;
 {
-	return (int) strchr(" \t\n\r", ch);
+	return strchr(" \t\n\r", ch) != NULL;
 }
 
 char   *
@@ -1733,12 +1734,12 @@ char   *argv[];
 
 					if (local)
 					{
-						for (j = 0; j < local->h_length / sizeof(unsigned int); j++)
+						for (j = 0; local->h_addr_list[j] != NULL; j++)
 						{
-							if (sin.sin_addr.s_addr == (unsigned int) local->h_addr_list[j])
+							if (memcmp(&sin.sin_addr, local->h_addr_list[j], sizeof(sin.sin_addr)) == 0)
 								break;
 						}
-						if ((j < local->h_length) || (sin.sin_addr.s_addr == 0x100007F))
+						if ((local->h_addr_list[j] != NULL) || (sin.sin_addr.s_addr == 0x100007F))
 							strcpy(s, "localhost");
 						else
 						{
