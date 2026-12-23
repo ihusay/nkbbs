@@ -25,7 +25,7 @@ endif
 
 LIBFILES := string html mmdecode fileio
 OBJECTS := $(addprefix $(BUILD)/,$(CFILE:.c=.o) $(addprefix lib-,$(addsuffix .o,$(LIBFILES))))
-CORE := bounded record_io menu_cache telnet_input local_cache
+CORE := bounded command login_guard record_io menu_cache telnet_input local_cache
 MODULES := $(addprefix $(BUILD)/,$(addsuffix .o,$(CORE)))
 BBS := $(BUILD)/bbsd
 GUEST := $(BUILD)/guest
@@ -66,9 +66,12 @@ clean:
 
 .PHONY: test test-unit test-integration test-sanitize
 test: test-unit test-integration
-test-unit: $(BUILD)/test-records
+test-unit: $(BUILD)/test-records $(BUILD)/test-guard
 	$(BUILD)/test-records
+	$(BUILD)/test-guard
 $(BUILD)/test-records: tests/unit/records.c $(BUILD)/record_io.o
+$(BUILD)/test-guard: tests/unit/guard.c $(BUILD)/login_guard.o $(BUILD)/command.o
+$(BUILD)/test-records $(BUILD)/test-guard:
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(COMMON) $(MODERN) $(LDFLAGS) -o $@ $< $(filter %.o,$^)
 test-integration: all
 	python3 tests/telnet.py $(BUILD)

@@ -133,7 +133,7 @@ int
 f_rm(char *fpath)
 {
 	struct stat st;
-	if (stat(fpath, &st))
+	if (lstat(fpath, &st))
 		return -1;
 
 	if (!S_ISDIR(st.st_mode))
@@ -157,15 +157,13 @@ rm_dir(char *fpath)
 
 	*fname++ = '/';
 
-	readdir(dirp);
-	readdir(dirp);
 
 	while (de = readdir(dirp)) {
 		fpath = de->d_name;
 	//	fpath = de->d_name - 2;
-		if (*fpath) {
+		if (strcmp(fpath, ".") && strcmp(fpath, "..") && strlen(fpath) < buf + sizeof buf - fname) {
 			strcpy(fname, fpath);
-			if (!stat(buf, &st)) {
+			if (!lstat(buf, &st)) {
 				if (S_ISDIR(st.st_mode))
 					rm_dir(buf);
 				else

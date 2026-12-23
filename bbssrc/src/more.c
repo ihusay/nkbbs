@@ -977,11 +977,7 @@ int mesgmore(char *filename, int promptend, int row, int numlines, int mode)
                                                 close(fd);
 	                                        strcpy(oldfilename,filename);
 						strcat(oldfilename,".old");
-                                                strcpy(cmd,"mv ");
-                                                strcat(cmd,filename);
-                                                strcat(cmd," ");
-                                                strcat(cmd,oldfilename);
-                                                system(cmd);
+                                                rename(filename, oldfilename);
                                         }
                                         else
                                         {

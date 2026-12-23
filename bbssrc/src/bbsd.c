@@ -284,8 +284,10 @@ static struct sockaddr_in xsin;
 static void reapchild()
 {
 	int     state, pid;
-	while ((pid = waitpid(-1, &state, WNOHANG | WUNTRACED)) > 0)
-		;
+	int     saved = errno;
+	while ((pid = waitpid(-1, &state, WNOHANG)) > 0)
+		guard_ended(pid);
+	errno = saved;
 }
 
 static void start_daemon()
@@ -606,7 +608,7 @@ int main(int argc, char* argv[])
 	umask(077);
 	pidfd = open(PID_FILE, O_RDWR | O_CREAT | O_CLOEXEC, 0600);
 	server = getpid();
-	if (pidfd < 0 || flock(pidfd, LOCK_EX | LOCK_NB) || local_cache_init() ||
+	if (pidfd < 0 || flock(pidfd, LOCK_EX | LOCK_NB) || local_cache_init() || guard_init() ||
 	    ftruncate(pidfd, 0) || dprintf(pidfd, "%d\n", server) < 0)
 	{
 		perror("bbsd: cannot initialize site");
@@ -653,6 +655,15 @@ again:
 		{
 			goto again;
 		}
+#ifdef NKBBS_LOCAL
+		if (guard_accept(xsin.sin_addr.s_addr))
+		{
+			static const char busy[] = "\r\nToo many connections. Please try again later.\r\n";
+			send(csock, busy, sizeof busy - 1, MSG_DONTWAIT);
+			close(csock);
+			continue;
+		}
+#endif
 #ifdef AddWaterONLY
 		if(checkaddr(xsin.sin_addr, csock)<0)
 		{
@@ -704,7 +715,19 @@ again:
 		}
 #endif
 
+#ifdef NKBBS_LOCAL
+		/* A session must be recorded before it can be reported as ended. */
+		sigset_t block, old;
+		sigemptyset(&block);
+		sigaddset(&block, SIGCHLD);
+		sigprocmask(SIG_BLOCK, &block, &old);
+#endif
 		pid = fork();
+#ifdef NKBBS_LOCAL
+		if (pid > 0)
+			guard_started(pid, xsin.sin_addr.s_addr);
+		sigprocmask(SIG_SETMASK, &old, NULL);
+#endif
 
 		if (!pid)
 		{
@@ -724,6 +747,9 @@ again:
 			(void) dup2(0, 1);
 
 			getremotename(&xsin, fromhost);
+#ifdef NKBBS_LOCAL
+			guard_client(xsin.sin_addr.s_addr);
+#endif
 
 			/* ban µô bad host / bad user */
 			if (bad_host(fromhost))

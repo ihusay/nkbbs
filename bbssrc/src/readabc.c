@@ -51,8 +51,7 @@ int marked_all(int type)
 			return 1;
 		}
 	}
-	sprintf(buf, "cp %s %s", dname, fname);
-	system(buf);
+	f_cp(dname, fname, O_TRUNC);
 	unlink(tname);
 	
 	if ((fd = open(fname, O_RDONLY, 0)) == -1)

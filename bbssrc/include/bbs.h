@@ -411,6 +411,8 @@ void detach_shm(void *);
 #endif
 #ifdef NKBBS_LOCAL
 #include "bounded.h"
+#include "command.h"
+#include "login_guard.h"
 #endif
 #ifdef NKBBS_TELNET
 #include "record_io.h"

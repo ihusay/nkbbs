@@ -118,8 +118,7 @@ int del_authrow_has_userid(char *file, char *word) {
               break;
     }
     fflush(fp2);
-    sprintf(buf,"cp -f %s %s",file2,file);
-    system(buf);
+    f_cp(file2, file, O_TRUNC);
     flock(fileno(fp1),LOCK_UN);
     flock(fileno(fp2),LOCK_UN);
     fclose(fp1);

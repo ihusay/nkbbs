@@ -3043,8 +3043,7 @@ int get_back(char *id,int first ,int flag)
 	                     
              		     sprintf(title,"[±¸·Ý] %s",x.title);
                              mail_file(tmpfile,currentuser.userid,title);
-						 sprintf(genbuf,"rm %s",tmpfile);
-						 system(genbuf);
+						 unlink(tmpfile);
 						 delete_record(path,sizeof(struct fileheader),j);
 						 j--;
 						break;

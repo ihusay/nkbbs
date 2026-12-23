@@ -337,13 +337,11 @@ int a_Save(char *path, char* key, struct fileheader * fileinfo, int nomsg)
                         ans = askyn("要附加在旧暂存档之後吗", NA, YEA);
         }
         if (in_mail)
-                sprintf(genbuf, "/bin/%s mail/%c/%s/%s %s %s", (ans) ? "cat" : "cp -r",
-                        toupper(currentuser.userid[0]), currentuser.userid,
-                        fileinfo->filename, (ans) ? ">>" : "", board);
+                sprintf(genbuf, "mail/%c/%s/%s", toupper(currentuser.userid[0]),
+                        currentuser.userid, fileinfo->filename);
         else
-                sprintf(genbuf, "/bin/%s boards/%s/%s %s %s", (ans) ? "cat" : "cp -r",
-                        key, fileinfo->filename, (ans) ? ">>" : "", board);
-        system(genbuf);
+                sprintf(genbuf, "boards/%s/%s", key, fileinfo->filename);
+        f_cp(genbuf, board, ans ? O_APPEND : O_TRUNC);
         if (!nomsg)
                 presskeyfor("已将该文章存入暂存档, 请按<Enter>继续...",t_lines-1);
         return FULLUPDATE;
@@ -424,13 +422,11 @@ int     nomsg;
    a_additem(&pm, genbuf, fname, NULL, 0);
    a_savenames(&pm);
    if (in_mail)
-      sprintf(genbuf, "/bin/cp -r mail/%c/%s/%s %s", 
-              toupper(currentuser.userid[0]), currentuser.userid, 
-	      fileinfo->filename, bname);
+      sprintf(genbuf, "mail/%c/%s/%s", toupper(currentuser.userid[0]),
+              currentuser.userid, fileinfo->filename);
    else
-      sprintf(genbuf, "/bin/cp -r boards/%s/%s %s", 
-              key, fileinfo->filename, bname);
-   system(genbuf);
+      sprintf(genbuf, "boards/%s/%s", key, fileinfo->filename);
+   f_cp(genbuf, bname, O_TRUNC);
    if (!nomsg) {
       presskeyfor("已将该文章放进精华区, 请按<Enter>继续...",t_lines-1);
    }
@@ -902,14 +898,17 @@ a_copypaste(MENU *pm, int paste)
                 } else if (strstr(newpath, fpath) != NULL) {
                         presskeyfor("无法将目录搬进自己的子目录中, 会造成死回圈.",t_lines-1);
                 } else {
-                        if(paste==2)
-                                sprintf(genbuf,"/bin/ln -s %s/%s %s/%s",BBSHOME,fpath,BBSHOME,newpath);
+                        if(paste==2) {
+                                char top[PATHLEN];
+                                if (getcwd(top, sizeof top)) {
+                                        sprintf(genbuf, "%s/%s", top, fpath);
+                                        symlink(genbuf, newpath);
+                                }
+                        }
                         if(paste==1)
-                                sprintf(genbuf, "/bin/cp -r %s %s", fpath, newpath);
+                                run_program("cp", "-r", "--", fpath, newpath, NULL);
                         if(paste==4)
-                                sprintf(genbuf, "/bin/cp -rp %s %s", fpath, newpath);
-
-                        system(genbuf);
+                                run_program("cp", "-rp", "--", fpath, newpath, NULL);
                         a_additem(pm, title, filename, NULL, 0);
                         a_savenames(pm);
 			sprintf(trace,"ANNCOPY %s --> %s", fpath, newpath);
@@ -1039,11 +1038,11 @@ void a_findlosthide(MENU *pm)
 {
 	char cmd[STRLEN*2];
 	char trace[STRLEN];
-	sprintf(cmd,"%s/bin/findlosthide.sh %s/%s > /dev/null",BBSHOME,BBSHOME,pm->path);
+	sprintf(cmd, "%s/%s", BBSHOME, pm->path);
 	move(t_lines - 1, 0);
 	if( askyn("你确定要找回丢失的隐藏文件吗?",NA,NA)==YEA)	
 	{
-		system(cmd);
+		run_program("bin/findlosthide.sh", cmd, NULL);
 		sprintf(trace,"ANNFIND %s",pm->path);
 		report(trace);
 		presskeyfor("找回丢失文件成功",t_lines-1);
@@ -2479,10 +2478,9 @@ void dig_user_switchcase(char* newuserid){
                         toupper(currentuser.userid[0]),currentuser.userid);
         if(!dashd(genbuf))
                 return;
-        sprintf(genbuf, "mv -f %s/%s/%c/%s %s/%s/%c/%s",
-                        BBSHOME, digestpath, toupper(currentuser.userid[0]), currentuser.userid,
-                        BBSHOME, digestpath, toupper(newuserid[0]), newuserid);
-        system(genbuf);
+        char newhome[PATHLEN];
+        sprintf(newhome, "%s/%s/%c/%s", BBSHOME, digestpath, toupper(newuserid[0]), newuserid);
+        rename(genbuf, newhome);
         sprintf(parentpath,"%s/%c",digestpath, toupper(currentuser.userid[0]));
         parentmenu.path = parentpath;
         a_loadnames(&parentmenu);

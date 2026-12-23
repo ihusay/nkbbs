@@ -1583,9 +1583,7 @@ int check_x_vote()
 			if(askyn("本站正在举行全站投票中,您还未投票,是否马上参加?",NA,NA)==YEA) b_vote();
 	}
 	strcpy(currboard, buf);
-	char cmd[STRLEN+20];
-	sprintf(cmd,"/bin/touch %s",voted);
-	system(cmd);
+	touch_now(voted);
 	return num_of_vote;
 }//loveni:检查全站投票
 

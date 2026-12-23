@@ -82,11 +82,7 @@ int msgmorebar(char *filename,int mode)
                 {
                 	strcpy(oldfilename,filename);
                         strcat(oldfilename,".old");
-                        strcpy(cmd,"mv ");
-                        strcat(cmd,filename);
-                        strcat(cmd," ");
-                        strcat(cmd,oldfilename);
-                        system(cmd);
+                        rename(filename, oldfilename);
                 }
                 else
                 {
@@ -197,8 +193,7 @@ int deltree(char* dst)
 		return 0;
 	if (dashd(dst))
 	{
-		sprintf(genbuf, "/bin/rm -rf %s", dst);
-		system(genbuf);
+		run_program("rm", "-rf", "--", dst, NULL);
 		return 1;
 	}
 	else

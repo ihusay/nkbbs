@@ -952,14 +952,15 @@ int user_switchcase()
         }
 		if(HAS_PERM(PERM_PERSONAL))
 	        dig_user_switchcase(newuserid);
-		sprintf(genbuf,"mv %s/home/%C/%s %s/home/%C/%s",
-				BBSHOME, toupper(currentuser.userid[0]),currentuser.userid,
-				BBSHOME, toupper(newuserid[0]), newuserid);
-		system(genbuf);
-		sprintf(genbuf,"mv %s/mail/%C/%s %s/mail/%C/%s",
-				BBSHOME, toupper(currentuser.userid[0]),currentuser.userid,
-				BBSHOME, toupper(newuserid[0]), newuserid);
-		system(genbuf);
+		char target[STRLEN * 2];
+		static const char *const roots[] = { "home", "mail" };
+		int i;
+		for (i = 0; i < 2; i++)
+		{
+			sprintf(genbuf, "%s/%c/%s", roots[i], toupper(currentuser.userid[0]), currentuser.userid);
+			sprintf(target, "%s/%c/%s", roots[i], toupper(newuserid[0]), newuserid);
+			rename(genbuf, target);
+		}
         strcpy(currentuser.userid, newuserid);
         strcpy(uinfo.userid, newuserid);
         substitute_record(PASSFILE, &currentuser, sizeof(currentuser), usernum);

@@ -29,8 +29,8 @@ PROMPTS = [
 
 
 class Session:
-    def __init__(self, port):
-        self.sock = socket.create_connection(('127.0.0.1', port), 10)
+    def __init__(self, port, source='127.0.0.1'):
+        self.sock = socket.create_connection(('127.0.0.1', port), 10, (source, 0))
         self.text = ''
         self.closed = False
         self.wait('请输入帐号')
@@ -198,6 +198,63 @@ def abrupt(port):
             c.sendall(data)
 
 
+def guessing(port):
+    """Wrong passwords block the guesser's address, not the account's owner."""
+    register(port, 'guessed').quit()
+    failures = 0
+    while failures < 10:
+        s = Session(port, '127.0.0.2')
+        for _ in range(min(3, 10 - failures)):      # it hangs up after three
+            s.key('guessed\r', '请输入密码')
+            s.key('nonsense\r', '密码输入错误')
+            failures += 1
+        s.sock.close()
+    s = Session(port, '127.0.0.2')
+    s.key('guessed\r', '请输入密码')
+    s.key('secret1\r', '密码错误次数过多')
+    s = Session(port, '127.0.0.3')
+    s.key('guessed\r', '请输入密码')
+    s.key('secret1\r')
+    s.to_menu().sock.close()
+
+
+def crowding(port):
+    """One address may hold ten sessions and open thirty a minute."""
+    def refused():
+        with socket.create_connection(('127.0.0.1', port), 5, ('127.0.0.4', 0)) as c:
+            return b'Too many connections' in c.recv(4096)
+    held = [Session(port, '127.0.0.4') for _ in range(10)]
+    assert refused(), 'an eleventh session was accepted'
+    Session(port, '127.0.0.5').sock.close()
+    for s in held:
+        s.sock.close()
+    end = time.monotonic() + 20
+    while refused():
+        assert time.monotonic() < end, 'closed sessions still count'
+        time.sleep(0.2)
+    for _ in range(40):
+        if refused():
+            break
+        time.sleep(0.1)
+    else:
+        raise AssertionError('forty connections in a row were accepted')
+
+
+def closed_registration(port):
+    """The NOREGISTER file replaces registration with its contents."""
+    path = SITE + '/NOREGISTER'
+    with open(path, 'wb') as fp:
+        fp.write('本站已停止新用户注册。\n'.encode('gb18030'))
+    s = Session(port)
+    assert 'guest' in s.text and 'new' not in s.text, s.text
+    s.key('new\r', '本站已停止新用户注册')
+    assert '请输入帐号名称' not in s.text, s.text
+    s.key('\r')
+    assert s.closed, s.text
+    login(port, 'guest').sock.close()
+    os.unlink(path)
+
+
 TESTS = {
     'guest digest': guest(['\r', '\r'], '老鸟的忠告', '编号'),
     'guest boards': guest(['e', '\r', '\r'], '讨论区列表'),
@@ -210,6 +267,8 @@ TESTS = {
     'register, post, mail': member,
     'query a user': user_names,
     'abrupt disconnects': abrupt,
+    'password guessing': guessing,
+    'too many connections': crowding,
 }
 
 
@@ -235,8 +294,11 @@ def main():
     ctl('start')
     try:
         with concurrent.futures.ThreadPoolExecutor(len(TESTS)) as pool:
-            jobs = {name: pool.submit(fn, port) for name, fn in TESTS.items()}
-            for name, job in jobs.items():
+            jobs = [(name, pool.submit(fn, port)) for name, fn in TESTS.items()]
+            concurrent.futures.wait([job for _, job in jobs])
+            # The others register accounts, so this one has to come last.
+            jobs.append(('closed registration', pool.submit(closed_registration, port)))
+            for name, job in jobs:
                 try:
                     job.result()
                     print('ok:', name)

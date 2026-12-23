@@ -890,7 +890,9 @@ void login_query()
 		#ifdef NKTEST
 			getdata(0, 0, "¥Û√˚: ", uid, IDLEN + 1, DOECHO, YEA);
 		#else
-     		getdata(0, 0, "[1;33m«Î ‰»Î’ ∫≈[m( ‘”√«Î ‰»Î `[1;36mguest[m', ◊¢≤·«Î ‰»Î`[1;31mnew[m'): ", uid, IDLEN + 1, DOECHO, YEA);
+     		getdata(0, 0, dashf("NOREGISTER") ?
+				"[1;33m«Î ‰»Î’ ∫≈[m( ‘”√«Î ‰»Î `[1;36mguest[m'): " :
+				"[1;33m«Î ‰»Î’ ∫≈[m( ‘”√«Î ‰»Î `[1;36mguest[m', ◊¢≤·«Î ‰»Î`[1;31mnew[m'): ", uid, IDLEN + 1, DOECHO, YEA);
 		#endif
 
 		forceresolve=1;
@@ -1000,16 +1002,28 @@ if(file_exist(genbuf))
 			#endif
 
 			passbuf[8] = '\0';
+			int wait = passbuf[0] ? guard_password(currentuser.userid,
+				currentuser.lasthost[0] && !strncmp(currentuser.lasthost, fromhost, 15)) : 0;
+			if (wait)
+			{
+				prints("\033[1;31m√‹¬Î¥ÌŒÛ¥Œ ˝π˝∂‡£¨«Î %d ∑÷÷”∫Û‘Ÿ ‘°£\033[m\n", (wait + 59) / 60);
+				oflush();
+				sleep(1);
+				exit(1);
+			}
 			if (!checkpasswd(currentuser.passwd, passbuf))
 			{
 				if (strlen(passbuf))
 				{
 					logattempt(currentuser.userid, fromhost);
+					oflush();
+					sleep(1);
 					prints("[1;31m√‹¬Î ‰»Î¥ÌŒÛ (Password Error)...[m\n");
 				}
 			}
 			else
 			{
+				guard_password_ok(currentuser.userid);
 				if( HAS_PERM(PERM_RECLUSION)&&!HAS_PERM(PERM_SYSOP))
 				{
 					//modified by bluetent 2002.12.05

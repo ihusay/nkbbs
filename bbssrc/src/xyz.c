@@ -1607,8 +1607,7 @@ void x_excearchie()
 	}
 	//    exec_cmd( ARCHIE, YEA, "bin/archie.sh", buf );
 	sprintf(filebuf,"tmp/archie.%s_%d",currentuser.userid,uinfo.pid);
-	sprintf(genbuf, "bin/archie.sh '%s' > %s", buf, filebuf);
-	system(genbuf);
+	unlink(filebuf);	/* the search program is not part of this site */
 	if (dashf(filebuf))
 	{
 		ansimore( filebuf, YEA);
@@ -1920,6 +1919,14 @@ int syncuserdata(){
 	sprintf(genbuf,"\33[1;37m请输入%s的密码: \33[m", uident);
 	getdata(7,0,genbuf,passbuf,PASSLEN,NOECHO,YEA);
 	passbuf[8] = '\0';
+	int wait = guard_password(lookupuser.userid, 0);
+	if (wait)
+	{
+	    move(10,20);
+	    prints("密码错误次数过多，请 %d 分钟后再试。", (wait + 59) / 60);
+	    pressanykey();
+	    return 1;
+	}
 	if (!checkpasswd(lookupuser.passwd, passbuf))
 	{
 	    logattempt(uident, currentuser.userid);
@@ -1928,12 +1935,13 @@ int syncuserdata(){
 	    pressanykey();
 	    return 1;
 	}
+	guard_password_ok(lookupuser.userid);
 	for(i = 0;i < 14; i ++)
 	{
-	    sprintf(genbuf,"cp -fr %s/home/%c/%s/%s %s/home/%c/%s/", 
-		    BBSHOME,toupper(uident[0]), uident, filetosync[i],
-		    BBSHOME, toupper(currentuser.userid[0]), currentuser.userid);
-	    system(genbuf);
+	    char target[STRLEN * 2];
+	    sprintf(genbuf, "home/%c/%s/%s", toupper(uident[0]), uident, filetosync[i]);
+	    sprintf(target, "home/%c/%s/", toupper(currentuser.userid[0]), currentuser.userid);
+	    run_program("cp", "-fr", "--", genbuf, target, NULL);
 	}
 	move(10,20);
 	prints("\33[1;32m同步成功!\33[0m");

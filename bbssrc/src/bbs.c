@@ -2376,8 +2376,7 @@ void do_acction(int type)
         refresh();
         switch(type) {
         case 2:
-                sprintf(buf, "bin/thread %s", currboard);
-                system(buf);
+                run_program("bin/thread", currboard, NULL);
 		action_rel=type;
                 break;
 	case 8: /* junk模式 */
@@ -3420,8 +3419,7 @@ E:
         if(badwords) {
                 strcpy(filepath2, filepath);
                 setbfile(filepath, "TEMP", fname);
-                sprintf(buf2, "/bin/mv %s/%s %s/%s", BBSHOME, filepath2, BBSHOME, filepath);
-                system(buf2);
+                rename(filepath2, filepath);
         } else
                 setbfile(filepath, postboard, fname);
         /* modified end */
@@ -4161,9 +4159,10 @@ int UndeleteArticle(int ent,struct fileheader* fileinfo, char* direct)  /* undel
         strcpy(UFile.title, UTitle);
         strcpy(UFile.filename, fileinfo->filename);
 
-        sprintf(buf, "/bin/cp -f boards/%s/%s boards/%s/%s",
-                currboard, fileinfo->filename, UBoard, UFile.filename);
-        system(buf);
+        char from[STRLEN * 2];
+        sprintf(from, "boards/%s/%s", currboard, fileinfo->filename);
+        nk_sprintf(buf, sizeof buf, "boards/%s/%s", UBoard, UFile.filename);
+        f_cp(from, buf, O_TRUNC);
 
         sprintf(buf, "boards/%s/.DIR", UBoard);
         append_record(buf, &UFile, sizeof(UFile));
@@ -5939,8 +5938,10 @@ int mkcompact()
                 i++;
                 if(i>=low && i<=high) {
                         fwrite(&f, size, 1, out);
-                        sprintf(genbuf,"mv %s/%s %s/",inpath,f.filename,outpath);
-                        system(genbuf);
+                        char target[STRLEN * 2];
+                        sprintf(genbuf, "%s/%s", inpath, f.filename);
+                        sprintf(target, "%s/%s", outpath, f.filename);
+                        rename(genbuf, target);
                 } else
                         fwrite(&f, size, 1, tmp);
 
@@ -5950,8 +5951,8 @@ int mkcompact()
         fcloseall();
 
 
-        sprintf(genbuf,"cp %s %s/.DIR",tmpfile,inpath);
-        system(genbuf);
+        sprintf(genbuf, "%s/.DIR", inpath);
+        f_cp(tmpfile, genbuf, O_TRUNC);
         unlink(tmpfile);
         move(t_lines,0);
         prints("成功...");
